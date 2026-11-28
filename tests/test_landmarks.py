@@ -63,10 +63,25 @@ def test_score_point_and_plane(tmp_path):
     tpl2sub = L.Warp(itk_warp(str(tmp_path / "f.nii.gz"), [0.1, 0, 0]))
     sub2tpl = L.Warp(itk_warp(str(tmp_path / "i.nii.gz"), [-0.1, 0, 0]))
     protocol = {
-        "a": {"id": "a", "group": "point3d", "template_mm": [0, 0, 0], "view": {"kind": "ortho"}},
+        "a": {
+            "id": "a",
+            "group": "point3d",
+            "template_mm": [0, 0, 0],
+            "view": {"kind": "ortho"},
+        },
         # locked coronal plane (normal along A): an error along A is not scored
-        "b": {"id": "b", "group": "hippo", "template_mm": [0, 0, 0], "plane_normal_tpl": [0, 1, 0],
-              "view": {"kind": "plane", "normal": [0, 1, 0], "u": [1, 0, 0], "v": [0, 0, 1]}},
+        "b": {
+            "id": "b",
+            "group": "hippo",
+            "template_mm": [0, 0, 0],
+            "plane_normal_tpl": [0, 1, 0],
+            "view": {
+                "kind": "plane",
+                "normal": [0, 1, 0],
+                "u": [1, 0, 0],
+                "v": [0, 0, 1],
+            },
+        },
     }
     # subject world = level-0 index * 0.01 mm (identity frame, factor 1)
     aff = np.diag([0.01, 0.01, 0.01, 1.0])
@@ -78,7 +93,13 @@ def test_score_point_and_plane(tmp_path):
             dict(landmark="zz", group="point3d", click="point", x0=0.0, y0=0.0, z0=0.0),
         ]
     )
-    tre = L.score(placements, protocol, sub2tpl, tpl2sub, lambda i: L.level0_to_world(i, aff, [1, 1, 1]))
+    tre = L.score(
+        placements,
+        protocol,
+        sub2tpl,
+        tpl2sub,
+        lambda i: L.level0_to_world(i, aff, [1, 1, 1]),
+    )
     a, b, zz = tre.iloc[0], tre.iloc[1], tre.iloc[2]
     assert a.kind == "point" and a.tre_template_um == pytest.approx(30, abs=1e-3)
     assert a.tre_subject_um == pytest.approx(30, abs=1e-3)
@@ -88,12 +109,17 @@ def test_score_point_and_plane(tmp_path):
     assert not zz.in_protocol and not zz.scored
     assert tre.inverse_residual_um.max() < 1e-6
     summ = L.summarize(tre)
-    assert summ["n_scored"] == 2 and summ["template"]["median"] == pytest.approx(35, abs=1e-3)
+    assert summ["n_scored"] == 2 and summ["tre_template"]["median"] == pytest.approx(
+        35, abs=1e-3
+    )
 
 
 def test_fixture_reading():
     tsv = os.path.join(
-        FIXTURE, "sub-AS36F2", "micr", "sub-AS36F2_sample-brain_acq-downsampled_desc-tester_landmarks.tsv"
+        FIXTURE,
+        "sub-AS36F2",
+        "micr",
+        "sub-AS36F2_sample-brain_acq-downsampled_desc-tester_landmarks.tsv",
     )
     pl = L.read_placements(tsv)
     assert len(pl) == 5 and pl.click.eq("point").all()

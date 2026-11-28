@@ -15,6 +15,9 @@ cohort_template/work-cohort/xfm/antsMulti_invwarp.nii.gz	cohort_template_reg_ant
 cohort_template/work-cohort/xfm/antsMulti_warp.nii.gz	cohort_template_reg_ants	yes	cohort_template
 group/qc/groupqc.html	groupqc_report	no	group
 group/qc/groupqc.tsv	groupqc_report	no	group
+group/{label}/landmarks.html	landmark_report_group	no	landmarks_group
+group/{label}/landmarks_tre.json	create_tabular_json_sidecar_from_tsv	no	landmarks_group
+group/{label}/landmarks_tre.tsv	landmark_report_group	no	landmarks_group
 group/{label}/seg-{atlas}_from-{template}_allsubjects.json	create_tabular_json_sidecar_from_tsv	no	group
 group/{label}/seg-{atlas}_from-{template}_allsubjects.tsv	concat_subj_segstats	no	group
 group/{label}/seg-{atlas}_from-{template}_contrast-{contrast}_groupstats.json	create_tabular_json_sidecar_from_tsv	no	group
@@ -81,6 +84,10 @@ sub-{subject}/fibres/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space
 sub-{subject}/fibres/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space-{template}_level-{level}_desc-frangi_odipri.nii.gz	fibre_metrics_template	no	fibres
 sub-{subject}/fibres/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space-{template}_level-{level}_desc-frangi_odisec.nii.gz	fibre_metrics_template	no	fibres
 sub-{subject}/fibres/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space-{template}_level-{level}_desc-frangi_scale.nii.gz	fibre_metrics_template	no	fibres
+sub-{subject}/landmarks/sub-{subject}_sample-{sample}_acq-{acq}_desc-tester_landmarks.html	landmark_report_subject	no	landmarks
+sub-{subject}/landmarks/sub-{subject}_sample-{sample}_acq-{acq}_desc-tester_tre.json	create_tabular_json_sidecar_from_tsv	no	landmarks
+sub-{subject}/landmarks/sub-{subject}_sample-{sample}_acq-{acq}_desc-tester_tre.tsv	landmark_tre	no	landmarks
+sub-{subject}/landmarks/sub-{subject}_sample-{sample}_acq-{acq}_desc-tester_tresummary.json	landmark_tre	no	landmarks
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_from-{template}_desc-initaffine_mask.nii.gz	affine_transform_template_mask_to_subject	yes	participant
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_SPIM.nii.gz	get_downsampled_nii	no	participant
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-Atropos_dseg.nii	post_atropos	yes	participant

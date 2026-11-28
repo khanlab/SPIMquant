@@ -61,8 +61,19 @@ def table(df, columns, fmt=None, bad=None):
         cells = []
         for c in columns:
             v = r[c]
-            txt = "" if v is None or (isinstance(v, float) and np.isnan(v)) else (fmt[c].format(v) if c in fmt else str(v))
-            cls = ' class="bad"' if c in bad and isinstance(v, (int, float)) and not np.isnan(v) and v > bad[c] else ""
+            txt = (
+                ""
+                if v is None or (isinstance(v, float) and np.isnan(v))
+                else (fmt[c].format(v) if c in fmt else str(v))
+            )
+            cls = (
+                ' class="bad"'
+                if c in bad
+                and isinstance(v, (int, float))
+                and not np.isnan(v)
+                and v > bad[c]
+                else ""
+            )
             cells.append(f"<td{cls}>{esc(txt)}</td>")
         rows.append("<tr>" + "".join(cells) + "</tr>")
     return f'<table class="lm"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
@@ -82,13 +93,21 @@ class Volume:
     def plane(self, center, u, v, half_mm, px=160):
         g = np.linspace(-half_mm, half_mm, px)
         U, V = np.meshgrid(g, g[::-1])
-        pts = np.asarray(center) + U[..., None] * np.asarray(u) + V[..., None] * np.asarray(v)
+        pts = (
+            np.asarray(center)
+            + U[..., None] * np.asarray(u)
+            + V[..., None] * np.asarray(v)
+        )
         vx = (self.inv @ np.c_[pts.reshape(-1, 3), np.ones(px * px)].T)[:3]
         return ndi.map_coordinates(self.data, vx, order=1, cval=0).reshape(px, px)
 
 
 # right, up per view (template RAS): as the landmark page
-VIEWS = [("coronal", (1, 0, 0), (0, 0, 1)), ("sagittal", (0, 1, 0), (0, 0, 1)), ("axial", (1, 0, 0), (0, 1, 0))]
+VIEWS = [
+    ("coronal", (1, 0, 0), (0, 0, 1)),
+    ("sagittal", (0, 1, 0), (0, 0, 1)),
+    ("axial", (1, 0, 0), (0, 1, 0)),
+]
 
 
 def crops(vol, center, marks, half_mm=1.0, title=None, px=160):
@@ -103,7 +122,9 @@ def crops(vol, center, marks, half_mm=1.0, title=None, px=160):
             x = (d @ np.asarray(u) / half_mm + 1) / 2 * (px - 1)
             y = (1 - d @ np.asarray(v) / half_mm) / 2 * (px - 1)
             if 0 <= x < px and 0 <= y < px:
-                ax.plot(x, y, "+" if label == "placed" else "x", color=color, ms=9, mew=1.6)
+                ax.plot(
+                    x, y, "+" if label == "placed" else "x", color=color, ms=9, mew=1.6
+                )
         ax.set_title(nm, fontsize=7)
         ax.axis("off")
     if title:

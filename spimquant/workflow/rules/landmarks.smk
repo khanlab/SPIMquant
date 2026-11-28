@@ -53,9 +53,7 @@ def _plan_landmark_sets():
             s
             for s in scans
             if all(
-                ents.get(w) in (None, "", v)
-                for w, v in zip(spim_wcs, s)
-                if w in ents
+                ents.get(w) in (None, "", v) for w, v in zip(spim_wcs, s) if w in ents
             )
         ]
         if len(match) != 1:
@@ -157,17 +155,6 @@ rule landmark_tre:
     output:
         tre=_landmark_path("tre.tsv"),
         summary=_landmark_path("tresummary.json"),
-    params:
-        shape0=lambda wildcards: [
-            get_spim_info(spim_input(wildcards), 0)["shape"][d] for d in "xyz"
-        ],
-        template=config["template"],
-    group:
-        "subj_landmarks"
-    threads: 1
-    resources:
-        mem_mb=8000,
-        runtime=10,
     log:
         bids(
             root="logs",
@@ -176,6 +163,17 @@ rule landmark_tre:
             suffix="log.txt",
             **inputs["spim"].wildcards,
         ),
+    group:
+        "subj_landmarks"
+    threads: 1
+    resources:
+        mem_mb=8000,
+        runtime=10,
+    params:
+        shape0=lambda wildcards: [
+            get_spim_info(spim_input(wildcards), 0)["shape"][d] for d in "xyz"
+        ],
+        template=config["template"],
     script:
         "../scripts/landmark_tre.py"
 
@@ -224,13 +222,14 @@ rule landmark_report_group:
     output:
         tsv=os.path.join(landmark_group_root, "landmarks_tre.tsv"),
         html=os.path.join(landmark_group_root, "landmarks.html"),
-    params:
-        sets=lambda wildcards: [
-            {**s["wildcards"], "protocol": s["protocol"]} for s in landmark_sets.values()
-        ],
     threads: 1
     resources:
         mem_mb=8000,
         runtime=15,
+    params:
+        sets=lambda wildcards: [
+            {**s["wildcards"], "protocol": s["protocol"]}
+            for s in landmark_sets.values()
+        ],
     script:
         "../scripts/landmark_report_group.py"

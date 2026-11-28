@@ -2049,7 +2049,7 @@ column_descriptions:
   sample:
     LongName: Sample
     Description: Sample label (BIDS sample- entity) of the scan.
-  acquisition:
+  acq:
     LongName: Acquisition
     Description: Acquisition label (BIDS acq- entity) of the scan.
   rater:

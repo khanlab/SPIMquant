@@ -105,3 +105,15 @@ scenarios:
     # a cohort template needs 2+ subjects
     prepare: *second_subject
     args: [--reg_cohort_template]
+
+  - name: landmarks
+    label: Landmark registration accuracy
+    flags: --landmarks_dir
+    args: [--landmarks_dir, tests/landmarks_ds]
+
+  - name: landmarks_group
+    label: Landmark registration accuracy, group level
+    flags: --landmarks_dir
+    level: group
+    rulegraph: false
+    args: [--landmarks_dir, tests/landmarks_ds]

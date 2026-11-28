@@ -30,78 +30,174 @@ for c in ("scored", "in_protocol", "inside_sub2tpl", "inside_tpl2sub"):
         tre[c] = tre[c].astype(str) == "True"
 tre.to_csv(snakemake.output.tsv, sep="\t", index=False, float_format="%.4f")
 
-scan_cols = [c for c in ("subject", "session", "sample", "acquisition") if c in tre.columns]
+scan_cols = [
+    c for c in ("subject", "session", "sample", "acquisition") if c in tre.columns
+]
 tre["scan"] = tre[scan_cols].astype(str).agg("_".join, axis=1) if scan_cols else ""
 s = tre[tre["scored"]] if len(tre) else tre
 body = []
-facts = [("scans", tre["scan"].nunique() if len(tre) else 0),
-         ("raters", tre["rater"].nunique() if len(tre) else 0),
-         ("scored clicks", len(s))]
+facts = [
+    ("scans", tre["scan"].nunique() if len(tre) else 0),
+    ("raters", tre["rater"].nunique() if len(tre) else 0),
+    ("scored clicks", len(s)),
+]
 if len(s):
-    facts += [("TRE template", f"median {s.tre_template_um.median():.0f} µm"),
-              ("TRE subject", f"median {s.tre_subject_um.median():.0f} µm")]
+    facts += [
+        ("TRE template", f"median {s.tre_template_um.median():.0f} µm"),
+        ("TRE subject", f"median {s.tre_subject_um.median():.0f} µm"),
+    ]
 
 # ---- per landmark
 if len(s):
-    per_lm = (s.groupby("landmark")
-              .agg(n=("tre_template_um", "size"),
-                   template_median=("tre_template_um", "median"),
-                   template_q90=("tre_template_um", lambda v: np.percentile(v, 90)),
-                   subject_median=("tre_subject_um", "median"),
-                   bias_R=("dR_um", "median"), bias_A=("dA_um", "median"), bias_S=("dS_um", "median"),
-                   x_mm=("tpl_x_mm", "first"), y_mm=("tpl_y_mm", "first"), z_mm=("tpl_z_mm", "first"))
-              .sort_values("template_median", ascending=False).reset_index())
+    per_lm = (
+        s.groupby("landmark")
+        .agg(
+            n=("tre_template_um", "size"),
+            template_median=("tre_template_um", "median"),
+            template_q90=("tre_template_um", lambda v: np.percentile(v, 90)),
+            subject_median=("tre_subject_um", "median"),
+            bias_R=("dR_um", "median"),
+            bias_A=("dA_um", "median"),
+            bias_S=("dS_um", "median"),
+            x_mm=("tpl_x_mm", "first"),
+            y_mm=("tpl_y_mm", "first"),
+            z_mm=("tpl_z_mm", "first"),
+        )
+        .sort_values("template_median", ascending=False)
+        .reset_index()
+    )
     order = per_lm.landmark.tolist()
     fig, ax = plt.subplots(figsize=(7.5, max(3, 0.22 * len(order))))
-    ax.boxplot([s.loc[s.landmark == l, "tre_template_um"] for l in order], vert=False, labels=order, widths=0.6)
+    ax.boxplot(
+        [s.loc[s.landmark == l, "tre_template_um"] for l in order],
+        vert=False,
+        labels=order,
+        widths=0.6,
+    )
     ax.invert_yaxis()
     ax.set_xlabel("TRE in template space (µm)")
     ax.tick_params(labelsize=7)
     fig_box = H.png_uri(fig)
-    body.append("<section><h2>TRE per landmark</h2><p class='lm-note'>Across scans and raters. A landmark with a "
-                "large median and a consistent bias (median dR, dA, dS) points at a systematic registration error "
-                "there, or at a definition that raters read differently from the template.</p>"
-                f"<img class='lm-fig' src='{fig_box}'>")
-    body.append(H.table(per_lm, ["landmark", "n", "template_median", "template_q90", "subject_median", "bias_R", "bias_A", "bias_S"],
-                        fmt={c: "{:.0f}" for c in ["template_median", "template_q90", "subject_median", "bias_R", "bias_A", "bias_S"]},
-                        bad={"template_median": 300}))
+    body.append(
+        "<section><h2>TRE per landmark</h2><p class='lm-note'>Across scans and raters. A landmark with a "
+        "large median and a consistent bias (median dR, dA, dS) points at a systematic registration error "
+        "there, or at a definition that raters read differently from the template.</p>"
+        f"<img class='lm-fig' src='{fig_box}'>"
+    )
+    body.append(
+        H.table(
+            per_lm,
+            [
+                "landmark",
+                "n",
+                "template_median",
+                "template_q90",
+                "subject_median",
+                "bias_R",
+                "bias_A",
+                "bias_S",
+            ],
+            fmt={
+                c: "{:.0f}"
+                for c in [
+                    "template_median",
+                    "template_q90",
+                    "subject_median",
+                    "bias_R",
+                    "bias_A",
+                    "bias_S",
+                ]
+            },
+            bad={"template_median": 300},
+        )
+    )
     body.append("</section>")
 
     # ---- map of median TRE on the template
     tv = H.Volume(snakemake.input.template)
     fig, axs = plt.subplots(1, 3, figsize=(12, 3.6), facecolor="black")
     lo, hi = tv.window
-    for ax, (axis, (i, j), title) in zip(axs, [(2, (0, 1), "axial (projection)"), (0, (1, 2), "sagittal (projection)"), (1, (0, 2), "coronal (projection)")]):
+    for ax, (axis, (i, j), title) in zip(
+        axs,
+        [
+            (2, (0, 1), "axial (projection)"),
+            (0, (1, 2), "sagittal (projection)"),
+            (1, (0, 2), "coronal (projection)"),
+        ],
+    ):
         mip = tv.data.max(axis=axis).T
         aff = np.linalg.inv(tv.inv)
         ax.imshow(mip, cmap="gray", origin="lower", vmin=lo, vmax=hi)
-        vox = (tv.inv @ np.c_[per_lm[["x_mm", "y_mm", "z_mm"]].to_numpy(), np.ones(len(per_lm))].T)[:3].T
-        sc = ax.scatter(vox[:, i], vox[:, j], c=per_lm.template_median, cmap="inferno", s=40, edgecolors="w", linewidths=0.4,
-                        vmin=0, vmax=max(300, per_lm.template_median.max()))
+        vox = (
+            tv.inv
+            @ np.c_[per_lm[["x_mm", "y_mm", "z_mm"]].to_numpy(), np.ones(len(per_lm))].T
+        )[:3].T
+        sc = ax.scatter(
+            vox[:, i],
+            vox[:, j],
+            c=per_lm.template_median,
+            cmap="inferno",
+            s=40,
+            edgecolors="w",
+            linewidths=0.4,
+            vmin=0,
+            vmax=max(300, per_lm.template_median.max()),
+        )
         ax.set_title(title, color="w", fontsize=8)
         ax.axis("off")
     cb = fig.colorbar(sc, ax=axs, fraction=0.02)
     cb.set_label("median TRE (µm)", color="w")
     cb.ax.tick_params(colors="w")
-    body.append(f"<section><h2>Where the error is</h2><img class='lm-fig' src='{H.png_uri(fig)}'></section>")
+    body.append(
+        f"<section><h2>Where the error is</h2><img class='lm-fig' src='{H.png_uri(fig)}'></section>"
+    )
 
     # ---- per scan and rater
-    per_scan = (s.groupby(["scan", "rater"])
-                .agg(n=("tre_template_um", "size"), template_median=("tre_template_um", "median"),
-                     template_q90=("tre_template_um", lambda v: np.percentile(v, 90)),
-                     subject_median=("tre_subject_um", "median"),
-                     inverse_residual=("inverse_residual_um", "median"))
-                .sort_values("template_median", ascending=False).reset_index())
+    per_scan = (
+        s.groupby(["scan", "rater"])
+        .agg(
+            n=("tre_template_um", "size"),
+            template_median=("tre_template_um", "median"),
+            template_q90=("tre_template_um", lambda v: np.percentile(v, 90)),
+            subject_median=("tre_subject_um", "median"),
+            inverse_residual=("inverse_residual_um", "median"),
+        )
+        .sort_values("template_median", ascending=False)
+        .reset_index()
+    )
     links = []
     for p, js in zip(snakemake.input.html, snakemake.input.summary):
         with open(js) as f:
             links.append(p)
     body.append("<section><h2>TRE per scan and rater</h2>")
-    body.append(H.table(per_scan, ["scan", "rater", "n", "template_median", "template_q90", "subject_median", "inverse_residual"],
-                        fmt={"template_median": "{:.0f}", "template_q90": "{:.0f}", "subject_median": "{:.0f}", "inverse_residual": "{:.1f}"},
-                        bad={"template_median": 300}))
-    body.append("<p class='lm-note'>Per-scan pages: " + ", ".join(
-        f"<code>{H.esc(p.split('/')[-1])}</code>" for p in snakemake.input.html) + " (in each scan's landmarks/ folder).</p></section>")
+    body.append(
+        H.table(
+            per_scan,
+            [
+                "scan",
+                "rater",
+                "n",
+                "template_median",
+                "template_q90",
+                "subject_median",
+                "inverse_residual",
+            ],
+            fmt={
+                "template_median": "{:.0f}",
+                "template_q90": "{:.0f}",
+                "subject_median": "{:.0f}",
+                "inverse_residual": "{:.1f}",
+            },
+            bad={"template_median": 300},
+        )
+    )
+    body.append(
+        "<p class='lm-note'>Per-scan pages: "
+        + ", ".join(
+            f"<code>{H.esc(p.split('/')[-1])}</code>" for p in snakemake.input.html
+        )
+        + " (in each scan's landmarks/ folder).</p></section>"
+    )
 
 # ---- placement differences (several raters or sessions on a scan)
 if len(tre):
@@ -111,19 +207,41 @@ if len(tre):
         if g["rater"].nunique() < 2:
             continue
         p = g[["sub_x_mm", "sub_y_mm", "sub_z_mm"]].to_numpy(float) * 1000
-        rep.append(dict(scan=scan, landmark=lm, click=click, n=len(g),
-                        rms_um=float(np.sqrt(((p - p.mean(0)) ** 2).sum(1).mean()))))
+        rep.append(
+            dict(
+                scan=scan,
+                landmark=lm,
+                click=click,
+                n=len(g),
+                rms_um=float(np.sqrt(((p - p.mean(0)) ** 2).sum(1).mean())),
+            )
+        )
     if rep:
         rep = pd.DataFrame(rep)
-        per = rep.groupby("landmark").rms_um.median().sort_values(ascending=False).reset_index()
-        body.append("<section><h2>Placement differences</h2><p class='lm-note'>Where a scan has landmarks from "
-                    "several raters or rating sessions: the RMS distance of the placements from their mean, in the "
-                    "scan (no registration involved). Compare with the TRE: a landmark whose placements differ "
-                    "about as much as its TRE cannot tell registrations apart.</p>")
+        per = (
+            rep.groupby("landmark")
+            .rms_um.median()
+            .sort_values(ascending=False)
+            .reset_index()
+        )
+        body.append(
+            "<section><h2>Placement differences</h2><p class='lm-note'>Where a scan has landmarks from "
+            "several raters or rating sessions: the RMS distance of the placements from their mean, in the "
+            "scan (no registration involved). Compare with the TRE: a landmark whose placements differ "
+            "about as much as its TRE cannot tell registrations apart.</p>"
+        )
         body.append(H.table(per, ["landmark", "rms_um"], fmt={"rms_um": "{:.0f}"}))
         body.append("</section>")
 
 if not body:
     body.append("<p>No landmarks were scored.</p>")
 with open(snakemake.output.html, "w") as f:
-    f.write(H.page("Landmark registration accuracy", "SPIMquant group report", facts, "".join(body), snakemake.input.css))
+    f.write(
+        H.page(
+            "Landmark registration accuracy",
+            "SPIMquant group report",
+            facts,
+            "".join(body),
+            snakemake.input.css,
+        )
+    )

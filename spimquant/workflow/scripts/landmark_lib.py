@@ -69,7 +69,7 @@ def find_protocol(landmarks_dir, template, protocol):
     if not found:
         raise FileNotFoundError(
             f"No protocol {protocol!r} for template {template} in {folder} "
-            f"(tpl-{template}/*_landmarks.json with \"protocol\": {protocol!r})"
+            f'(tpl-{template}/*_landmarks.json with "protocol": {protocol!r})'
         )
     if len(found) > 1:
         raise ValueError(f"Several protocol files {protocol!r} in {folder}: {found}")
@@ -229,7 +229,7 @@ def summarize(tre):
     for space in ("template", "subject"):
         v = s[f"tre_{space}_um"].to_numpy(float) if len(s) else np.array([])
         if len(v):
-            out[space] = dict(
+            out[f"tre_{space}"] = dict(
                 median=float(np.median(v)),
                 q25=float(np.percentile(v, 25)),
                 q75=float(np.percentile(v, 75)),

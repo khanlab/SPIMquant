@@ -35,14 +35,18 @@ def subject_world(idx0):
 tre = L.score(placements, entries, sub2tpl, tpl2sub, subject_world)
 # points outside a warp's field get no displacement: flag them
 if len(tre):
-    tre["inside_sub2tpl"] = sub2tpl.inside(tre[["sub_x_mm", "sub_y_mm", "sub_z_mm"]].to_numpy())
+    tre["inside_sub2tpl"] = sub2tpl.inside(
+        tre[["sub_x_mm", "sub_y_mm", "sub_z_mm"]].to_numpy()
+    )
     s = tre["scored"]
     inside = np.ones(len(tre), bool)
     if s.any():
-        inside[s.to_numpy()] = tpl2sub.inside(tre.loc[s, ["tpl_x_mm", "tpl_y_mm", "tpl_z_mm"]].to_numpy())
+        inside[s.to_numpy()] = tpl2sub.inside(
+            tre.loc[s, ["tpl_x_mm", "tpl_y_mm", "tpl_z_mm"]].to_numpy()
+        )
     tre["inside_tpl2sub"] = inside
-for w, v in snakemake.wildcards.items():
-    tre.insert(0, w, v)
+for i, (w, v) in enumerate(snakemake.wildcards.items()):
+    tre.insert(i, w, v)
 tre.to_csv(snakemake.output.tre, sep="\t", index=False, float_format="%.4f")
 
 summary = L.summarize(tre)
@@ -53,12 +57,16 @@ summary.update(
     sidecar=side,
     level_factor=factor.tolist(),
     registration_image=str(snakemake.input.ref),
-    not_in_protocol=sorted(set(tre.loc[~tre["in_protocol"], "landmark"])) if len(tre) else [],
-    outside_field=sorted(
-        set(tre.loc[~(tre["inside_sub2tpl"] & tre["inside_tpl2sub"]), "landmark"])
-    )
-    if len(tre)
-    else [],
+    not_in_protocol=(
+        sorted(set(tre.loc[~tre["in_protocol"], "landmark"])) if len(tre) else []
+    ),
+    outside_field=(
+        sorted(
+            set(tre.loc[~(tre["inside_sub2tpl"] & tre["inside_tpl2sub"]), "landmark"])
+        )
+        if len(tre)
+        else []
+    ),
 )
 with open(snakemake.output.summary, "w") as f:
     json.dump(summary, f, indent=1)
