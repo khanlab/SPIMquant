@@ -1,4 +1,4 @@
-25 regions; the `Abeta+fieldfrac` columns, regions sorted by |t|:
+24 regions; the `Abeta+fieldfrac` columns, regions sorted by |t|:
 
 | name                    |   Abeta+fieldfrac_mean_Female |   Abeta+fieldfrac_mean_Male |   Abeta+fieldfrac_tstat |   Abeta+fieldfrac_pval |   Abeta+fieldfrac_cohensd |
 |:------------------------|------------------------------:|----------------------------:|------------------------:|-----------------------:|--------------------------:|

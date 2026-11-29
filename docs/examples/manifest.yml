@@ -3,7 +3,7 @@ intro: Outputs of one full-resolution brain, as SPIMquant writes them. Every fil
 dataset: one mouse brain (sub-AS40F2), 4x Imaris scan, 339 GB
 resolution: "1.625 \xD7 1.625 \xD7 2.75 \xB5m"
 stains: Abeta (LANTERN), CD31 (vesselFM), YoPro (registration)
-spimquant_version: 'v0.13.0 + #255 + #256 (f566389); group examples: #260 (c712897)'
+spimquant_version: 'v0.13.0 + #255 + #256 (f566389); group examples: this PR (cc9fc05)'
 command: spimquant bids/ out/ participant --executor slurm --jobs 20 --latency-wait 60 --retries 1 --benchmark
 group_dataset: 8 mouse brains (hAPP NL-F / MAPT / ApoE4; 4 female, 4 male), 4x Blaze Imaris scans of about
   1 TB each
