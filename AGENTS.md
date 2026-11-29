@@ -64,8 +64,15 @@ main table changes:
 spimquant BIDS OUT participant --benchmark ...      # full-resolution run
 spimquant BIDS OUT group ...
 pixi run -e dev python docs/gen/collect_examples.py OUT \
-    --dataset "..." --command "..."                 # rewrites docs/examples/
+    --dataset "..." --command "..." \
+    --group-dir COHORT_OUT --group-dataset "..." --group-command "..." \
+    --groupqc-screenshot groupqc.png               # rewrites docs/examples/
 ```
+
+The group examples come from a cohort run with a group level and a contrast
+(`--group-dir`). Its `group/qc/groupqc.html` links the subjects' figures, so
+the docs show a screenshot of it (`--groupqc-screenshot`, e.g. from a headless
+browser) rather than the report itself.
 
 `collect_examples.py` picks the files by pattern, so a renamed output makes
 it fail rather than silently skip; update its `ITEMS` list then. It also

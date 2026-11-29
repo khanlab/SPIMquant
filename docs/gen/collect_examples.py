@@ -283,6 +283,127 @@ def benchmark_table(out_dir):
     return "\n".join(lines)
 
 
+def group_items(group_dir, dest_dir, screenshot=None):
+    """Examples from a cohort run's group level (``--group-dir``)."""
+    import matplotlib
+
+    matplotlib.use("agg")
+    import matplotlib.pyplot as plt
+    import nibabel as nib
+    import numpy as np
+    import pandas as pd
+    from nibabel.processing import resample_from_to
+
+    g = Path(group_dir)
+    items = []
+    if screenshot:
+        dest = copy_asset(str(screenshot), dest_dir)
+        items.append(
+            {
+                "section": "Group",
+                "title": "Group QC report",
+                "text": "The registration and segmentation QC of every subject on one "
+                "page (screenshot of `group/qc/groupqc.html`; the report itself links "
+                "the subjects' figures, or embeds them with `--groupqc_embed_figures`). "
+                "Subjects are listed on the left; each metric is shown against the "
+                "cohort, with outliers flagged.",
+                "file": f"assets/{dest.name}",
+                "source": "group/qc/groupqc.html",
+            }
+        )
+    qc_tsv = g / "group" / "qc" / "groupqc.tsv"
+    if qc_tsv.exists():
+        df = pd.read_csv(qc_tsv, sep="\t")
+        cols = [c for c in df.columns if c in ("subject", "sex", "n_flags", "flags")]
+        cols += [c for c in df.columns if c.startswith("reg_")][:3]
+        cols += [c for c in df.columns if c.endswith((":count", ":density"))][:2]
+        md = dest_dir / "groupqc.md"
+        md.write_text(
+            df[cols].fillna("").to_markdown(index=False, floatfmt=".3g") + "\n"
+        )
+        items.append(
+            {
+                "section": "Group",
+                "title": "Group QC metrics (`groupqc.tsv`)",
+                "file": f"assets/{md.name}",
+                "source": "group/qc/groupqc.tsv",
+            }
+        )
+    heat = sorted(g.glob("group/*/seg-coarse_*_groupstats.png")) or sorted(
+        g.glob("group/*/*_groupstats.png")
+    )
+    if heat:
+        dest = copy_asset(str(heat[0]), dest_dir)
+        items.append(
+            {
+                "section": "Group",
+                "title": "Contrast heatmap",
+                "text": "t-statistics of one contrast, regions by metrics.",
+                "file": f"assets/{dest.name}",
+                "source": str(heat[0].relative_to(g)),
+            }
+        )
+    stats = sorted(g.glob("group/*/seg-coarse_*_groupstats.tsv")) or sorted(
+        g.glob("group/*/*_groupstats.tsv")
+    )
+    if stats:
+        df = pd.read_csv(stats[0], sep="\t")
+        t = next((c for c in df.columns if c.endswith("+fieldfrac_tstat")), None)
+        if t:
+            m = t[: -len("_tstat")]
+            cols = ["name"] + [c for c in df.columns if c.startswith(m + "_")]
+            top = df.reindex(df[t].abs().sort_values(ascending=False).index)
+            md = dest_dir / "groupstats.md"
+            md.write_text(
+                f"{len(df)} regions; the `{m}` columns, regions sorted by |t|:\n\n"
+                + top[cols].head(8).to_markdown(index=False, floatfmt=".3g")
+                + "\n"
+            )
+            items.append(
+                {
+                    "section": "Group",
+                    "title": "Contrast table (`groupstats.tsv`)",
+                    "text": "p-values are not corrected for multiple comparisons.",
+                    "file": f"assets/{md.name}",
+                    "source": str(stats[0].relative_to(g)),
+                }
+            )
+    tmaps = sorted(g.glob("group/*/*_seg-coarse_*metric-*+fieldfrac_tstat.nii.gz"))
+    anat = sorted(g.glob("tpl-*/tpl-*_anat.nii.gz"))
+    if tmaps and anat:
+        tpl_img = nib.load(anat[0])
+        tmap = resample_from_to(nib.load(tmaps[0]), tpl_img, order=0).get_fdata()
+        tpl = tpl_img.get_fdata()
+        lim = np.nanmax(np.abs(tmap)) or 1
+        fig, axes = plt.subplots(1, 6, figsize=(18, 3.6), facecolor="black")
+        for ax, y in zip(axes, (np.linspace(0.2, 0.8, 6) * tpl.shape[1]).astype(int)):
+            ax.imshow(np.rot90(tpl[:, y, :]), cmap="gray")
+            im = ax.imshow(
+                np.ma.masked_equal(np.rot90(tmap[:, y, :]), 0),
+                cmap="RdBu_r",
+                vmin=-lim,
+                vmax=lim,
+                alpha=0.9,
+            )
+            ax.axis("off")
+        cb = fig.colorbar(im, ax=axes, fraction=0.015, pad=0.01)
+        cb.set_label("t", color="white")
+        cb.ax.tick_params(colors="white")
+        dest = dest_dir / "group_tstat.png"
+        fig.savefig(dest, dpi=90, bbox_inches="tight", facecolor="black")
+        items.append(
+            {
+                "section": "Group",
+                "title": "t-statistic map",
+                "text": "The contrast's t-statistic for field fraction, painted into "
+                "the template's regions.",
+                "file": f"assets/{dest.name}",
+                "source": str(tmaps[0].relative_to(g)),
+            }
+        )
+    return items
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -292,6 +413,16 @@ def main():
     ap.add_argument("--resolution", required=True)
     ap.add_argument("--stains", default="")
     ap.add_argument("--command", required=True)
+    ap.add_argument(
+        "--group-dir",
+        help="output directory of a cohort run with a group level, for the group examples",
+    )
+    ap.add_argument("--group-dataset", default="", help="description of the cohort")
+    ap.add_argument("--group-command", default="", help="commands of the cohort run")
+    ap.add_argument(
+        "--groupqc-screenshot",
+        help="screenshot (PNG) of the cohort's group/qc/groupqc.html",
+    )
     ap.add_argument(
         "--version",
         help="SPIMquant version the run used (default: git describe of this checkout)",
@@ -366,6 +497,8 @@ def main():
         "Dataset QC",
         "Group",
     ]
+    if args.group_dir:
+        entries += group_items(args.group_dir, ASSETS, args.groupqc_screenshot)
     entries.sort(key=lambda e: order.index(e["section"]))
     version = (
         args.version
@@ -384,6 +517,8 @@ def main():
         "stains": args.stains,
         "spimquant_version": version,
         "command": args.command,
+        "group_dataset": args.group_dataset,
+        "group_command": args.group_command,
         "collected": datetime.date.today().isoformat(),
         "items": entries,
     }

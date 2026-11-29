@@ -3,8 +3,13 @@ intro: Outputs of one full-resolution brain, as SPIMquant writes them. Every fil
 dataset: one mouse brain (sub-AS40F2), 4x Imaris scan, 339 GB
 resolution: "1.625 \xD7 1.625 \xD7 2.75 \xB5m"
 stains: Abeta (LANTERN), CD31 (vesselFM), YoPro (registration)
-spimquant_version: 'v0.13.0 + #255 + #256 (f566389)'
+spimquant_version: 'v0.13.0 + #255 + #256 (f566389); group examples: #260 (c712897)'
 command: spimquant bids/ out/ participant --executor slurm --jobs 20 --latency-wait 60 --retries 1 --benchmark
+group_dataset: 8 mouse brains (hAPP NL-F / MAPT / ApoE4; 4 female, 4 male), 4x Blaze Imaris scans of about
+  1 TB each
+group_command: spimquant bids/ out/ {participant,group} --participant-label o21 ... o28 --via-template
+  YoPro99 --stain-synonyms PI=YoPro --executor slurm ... ; group adds --group-stats-model 'metric ~ C(sex)'
+  --group-stats-pairwise sex
 collected: '2026-11-28'
 items:
 - section: Registration
@@ -15,8 +20,7 @@ items:
   source: sub-AS40F2/ses-exvivo/xfm/sub-AS40F2_ses-exvivo_sample-brain_acq-4x_stain-YoPro_from-SPIM_to-ABAv3_desc-greedy_regqc.html
 - section: Segmentation
   title: 'Segmentation overview: Abeta'
-  text: Axial, coronal and sagittal slices through the whole brain at the registration level, with the
-    mask overlaid, and a maximum-intensity projection.
+  text: Slices through the whole brain with the mask overlaid.
   file: assets/sub-AS40F2_ses-exvivo_sample-brain_acq-4x_stain-Abeta_desc-lantern_segslices.png
   source: sub-AS40F2/ses-exvivo/qc/sub-AS40F2_ses-exvivo_sample-brain_acq-4x_stain-Abeta_desc-lantern_segslices.png
 - section: Segmentation
@@ -51,10 +55,7 @@ items:
   source: sub-AS40F2/ses-exvivo/qc/sub-AS40F2_ses-exvivo_sample-brain_acq-4x_stain-Abeta_desc-lantern_zprofile.png
 - section: Vessels
   title: 'Vessel overview: CD31'
-  text: 'Vessel coverage relative to this brain (75th to 99.5th percentile), so the denser vessels stand
-    out, with a mean projection. Here the projection shows vertical stripes and a central block of high
-    coverage: a sign of tile or light-sheet striping in the CD31 channel rather than anatomy, worth checking
-    in the full-resolution montage.'
+  text: Slices with the vesselFM mask overlaid.
   file: assets/sub-AS40F2_ses-exvivo_sample-brain_acq-4x_stain-CD31_desc-vesselfm_vesselslices.png
   source: sub-AS40F2/ses-exvivo/qc/sub-AS40F2_ses-exvivo_sample-brain_acq-4x_stain-CD31_desc-vesselfm_vesselslices.png
 - section: Regions
@@ -75,3 +76,29 @@ items:
   title: All objects (`regionprops.parquet`)
   file: assets/regionprops.md
   source: sub-AS40F2/ses-exvivo/tabular/sub-AS40F2_ses-exvivo_sample-brain_acq-4x_space-ABAv3_regionprops.parquet
+- section: Group
+  title: Group QC report
+  text: The registration and segmentation QC of every subject on one page (screenshot of `group/qc/groupqc.html`;
+    the report itself links the subjects' figures, or embeds them with `--groupqc_embed_figures`). Subjects
+    are listed on the left; each metric is shown against the cohort, with outliers flagged.
+  file: assets/gq.png
+  source: group/qc/groupqc.html
+- section: Group
+  title: Group QC metrics (`groupqc.tsv`)
+  file: assets/groupqc.md
+  source: group/qc/groupqc.tsv
+- section: Group
+  title: Contrast heatmap
+  text: t-statistics of one contrast, regions by metrics.
+  file: assets/seg-coarse_from-ABAv3_contrast-sex+FemalevsMale_groupstats.png
+  source: group/1/seg-coarse_from-ABAv3_contrast-sex+FemalevsMale_groupstats.png
+- section: Group
+  title: Contrast table (`groupstats.tsv`)
+  text: p-values are not corrected for multiple comparisons.
+  file: assets/groupstats.md
+  source: group/1/seg-coarse_from-ABAv3_contrast-sex+FemalevsMale_groupstats.tsv
+- section: Group
+  title: t-statistic map
+  text: The contrast's t-statistic for field fraction, painted into the template's regions.
+  file: assets/group_tstat.png
+  source: group/1/space-ABAv3_seg-coarse_contrast-sex+FemalevsMale_metric-Abeta+fieldfrac_tstat.nii.gz

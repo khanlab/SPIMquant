@@ -425,13 +425,19 @@ def examples_page(desc):
         "dataset",
         "resolution",
         "stains",
+        "group_dataset",
+        "group_command",
         "spimquant_version",
         "command",
         "collected",
     ):
         if m.get(k):
             v = m[k]
-            v = f"`{v}`" if k in ("command", "spimquant_version") else v
+            v = (
+                f"`{v}`"
+                if k in ("command", "group_command", "spimquant_version")
+                else v
+            )
             out.append(f"| {k.replace('_', ' ').capitalize()} | {v} |")
     out.append("")
     section = None
