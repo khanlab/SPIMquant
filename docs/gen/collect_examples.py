@@ -36,6 +36,8 @@ DOCS = Path(__file__).resolve().parents[1]
 EXAMPLES = DOCS / "examples"
 ASSETS = EXAMPLES / "assets"
 MAX_WIDTH = 1600
+# subject the single-brain examples come from (--subject; "*" = any)
+SUBJECT = "*"
 
 # (section, title, glob relative to the output dir, text, required)
 ITEMS = [
@@ -111,13 +113,6 @@ ITEMS = [
         "The `qc` analysis level: every scan of the dataset on one page.",
         False,
     ),
-    (
-        "Group",
-        "Group QC report",
-        "group/qc/groupqc.html",
-        "Registration and segmentation QC of all subjects on one page.",
-        False,
-    ),
 ]
 
 
@@ -151,11 +146,13 @@ def render_featuremap(out_dir, dest_dir):
 
     maps = sorted(
         glob.glob(
-            f"{out_dir}/sub-*/**/featuremap/*_seg-coarse_*+fieldfrac.nii.gz",
+            f"{out_dir}/sub-{SUBJECT}/**/featuremap/*_seg-coarse_*+fieldfrac.nii.gz",
             recursive=True,
         )
     ) or sorted(
-        glob.glob(f"{out_dir}/sub-*/**/featuremap/*+fieldfrac.nii.gz", recursive=True)
+        glob.glob(
+            f"{out_dir}/sub-{SUBJECT}/**/featuremap/*+fieldfrac.nii.gz", recursive=True
+        )
     )
     anat = glob.glob(f"{out_dir}/tpl-*/tpl-*_anat.nii.gz")
     if not maps or not anat:
@@ -188,11 +185,13 @@ def table_excerpts(out_dir, dest_dir):
     items = []
     merged = sorted(
         glob.glob(
-            f"{out_dir}/sub-*/**/tabular/*_seg-coarse_from-*_mergedsegstats.tsv",
+            f"{out_dir}/sub-{SUBJECT}/**/tabular/*_seg-coarse_from-*_mergedsegstats.tsv",
             recursive=True,
         )
     ) or sorted(
-        glob.glob(f"{out_dir}/sub-*/**/tabular/*_mergedsegstats.tsv", recursive=True)
+        glob.glob(
+            f"{out_dir}/sub-{SUBJECT}/**/tabular/*_mergedsegstats.tsv", recursive=True
+        )
     )
     if merged:
         df = pd.read_csv(merged[0], sep="\t")
@@ -217,7 +216,9 @@ def table_excerpts(out_dir, dest_dir):
             ("Tables", "Per-region table (`mergedsegstats.tsv`)", merged[0], md)
         )
     props = sorted(
-        glob.glob(f"{out_dir}/sub-*/**/tabular/*_regionprops.parquet", recursive=True)
+        glob.glob(
+            f"{out_dir}/sub-{SUBJECT}/**/tabular/*_regionprops.parquet", recursive=True
+        )
     )
     if props:
         df = pd.read_parquet(props[0])
@@ -242,6 +243,9 @@ def benchmark_table(out_dir):
         path = Path(f)
         if not path.is_file():
             continue
+        job_subject = re.search(r"subject-([^_.]+)", path.name)
+        if SUBJECT != "*" and (not job_subject or job_subject.group(1) != SUBJECT):
+            continue  # another subject's job, or a template or group job
         try:  # Snakemake writes .jsonl (one record per run) or TSV benchmarks
             b = (
                 pd.read_json(f, lines=True)
@@ -409,6 +413,12 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("output_dir")
+    ap.add_argument(
+        "--subject",
+        default="*",
+        help="label of the subject to take the single-brain examples and "
+        "resource table from, when output_dir holds several (default: any)",
+    )
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--resolution", required=True)
     ap.add_argument("--stains", default="")
@@ -429,12 +439,15 @@ def main():
     )
     args = ap.parse_args()
     out = Path(args.output_dir)
+    global SUBJECT
+    SUBJECT = args.subject
 
     if ASSETS.exists():
         shutil.rmtree(ASSETS)
     ASSETS.mkdir(parents=True)
     entries, missing = [], []
     for section, title, pattern, text, required in ITEMS:
+        pattern = pattern.replace("sub-*/", f"sub-{SUBJECT}/")
         files = sorted(glob.glob(str(out / pattern), recursive=True))
         files = [f for f in files if "nomask" not in f]
         if not files:
