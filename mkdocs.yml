@@ -14,6 +14,7 @@ nav:
       - Input data: getting_started/input_data.md
       - Example outputs: examples/index.md
   - How it works: workflow_overview.md
+  - Command line: reference/cli.md
   - Guides:
       - Running SPIMquant: usage/running.md
       - Segmentation: howto/segmentation.md
@@ -28,7 +29,6 @@ nav:
       - Group QC report: howto/group_qc.md
       - Adding a deep-learning model: howto/deep_learning_models.md
   - Reference:
-      - Command line: reference/cli.md
       - Output files: reference/outputs.md
       - Templates: reference/templates.md
       - Configuration keys: reference/config.md

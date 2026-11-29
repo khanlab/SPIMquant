@@ -1,5 +1,6 @@
 # SPIMquant
 [![Documentation Status](https://readthedocs.org/projects/spimquant/badge/?version=latest)](https://spimquant.readthedocs.io/en/latest/?badge=latest)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.13712601.svg)](https://doi.org/10.5281/zenodo.13712601)
 
 SPIMquant takes lightsheet (SPIM) scans of whole cleared brains, organized as
 a BIDS dataset, registers them to a template, segments each stain at full
@@ -8,9 +9,9 @@ atlas region, per object and across a cohort, with QC reports at every step.
 It is a Snakemake workflow packaged as a BIDS App, and runs on a workstation
 or a SLURM cluster.
 
-**Documentation: <https://spimquant.readthedocs.io>**, including
-[example outputs](https://spimquant.readthedocs.io/en/latest/examples/) and
-the [command-line reference](https://spimquant.readthedocs.io/en/latest/reference/cli/).
+**Documentation: <https://spimquant.readthedocs.io>**, including the
+[command-line reference](https://spimquant.readthedocs.io/en/latest/reference/cli/)
+and [example outputs](https://spimquant.readthedocs.io/en/latest/examples/).
 
 ## Quick start
 
@@ -37,6 +38,11 @@ and, for coding agents, [AGENTS.md](AGENTS.md). Checks:
 pixi run -e dev quality_check
 pixi run -e dev pytest tests/
 ```
+
+## Citing
+
+Cite the software on Zenodo: <https://doi.org/10.5281/zenodo.13712601>
+(a paper is in preparation).
 
 ## License
 

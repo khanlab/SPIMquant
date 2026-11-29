@@ -26,8 +26,17 @@ At the group level it stacks the tables of all brains with the columns of
 `participants.tsv`, fits a linear model per region and metric, and writes
 contrast tables, heatmaps and statistical maps.
 
+[Install](getting_started/installation.md){ .md-button .md-button--primary }
+[Command-line reference](reference/cli.md){ .md-button }
 [See what the outputs look like](examples/index.md){ .md-button }
-[Install](getting_started/installation.md){ .md-button }
+
+```
+spimquant BIDS_DIR OUTPUT_DIR {participant,group,qc,...} [options]
+```
+
+Every option, grouped by what it controls, is in the
+[command-line reference](reference/cli.md), also printed by
+`spimquant --help`.
 
 ## Where to start
 
@@ -43,7 +52,9 @@ contrast tables, heatmaps and statistical maps.
 
 ## Citing
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.13712601.svg)](https://doi.org/10.5281/zenodo.13712601)
+
 A paper describing SPIMquant is in preparation. Until then, cite the
-repository: <https://github.com/khanlab/SPIMquant>.
+software on Zenodo: <https://doi.org/10.5281/zenodo.13712601>.
 
 SPIMquant is released under the MIT License.
