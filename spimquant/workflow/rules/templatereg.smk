@@ -541,6 +541,36 @@ if via_template:
         script:
             "../scripts/copy_nii.py"
 
+    rule warp_via_template_spim_to_template:
+        """The --via-template's image of a stain, resampled into --template.
+
+        The reference that subjects warped to --template are compared with in
+        the group QC report: it has their contrast, unlike --template's own
+        image.
+        """
+        input:
+            spim=bids(root=root, template=via_template, suffix="{stain}.nii.gz"),
+            ref=bids(root=root, template=config["template"], suffix="anat.nii.gz"),
+            # from-{via}_to-{template} resamples via template images into --template
+            xfm=_via_template_xfm(via_template, config["template"]),
+        output:
+            spim=bids(
+                root=root,
+                template=config["template"],
+                desc=f"via{via_template}",
+                suffix="{stain}.nii.gz",
+            ),
+        conda:
+            "../envs/ants.yaml"
+        threads: 4
+        resources:
+            mem_mb=8000,
+            runtime=10,
+        shell:
+            "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS={threads} "
+            "antsApplyTransforms -d 3 -i {input.spim} -r {input.ref} "
+            "-t {input.xfm} -o {output.spim}"
+
     rule compose_subject_warp_via_template:
         """Subject<->--template warps via the --via-template.
 

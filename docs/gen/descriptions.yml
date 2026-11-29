@@ -81,11 +81,15 @@ folders:
   cohort_template: The cohort template, its atlases and warps (`--reg_cohort_template`, `cohort_template` level).
 
 # Output files, keyed by the last part of the file name (the suffix and
-# extension). The entities before it (stain-, level-, desc-...) are listed
+# extension; `{stain}` matches any stain name). The entities before it (stain-, level-, desc-...) are listed
 # with each pattern in the generated page. A key `folder/suffix` overrides
 # the description in that folder only.
 outputs:
   cohort_template/SPIM.nii.gz: The cohort template image of each stain.
+  "{stain}.nii.gz": >-
+    The template's image of a stain (cohort templates such as `YoPro99`).
+    With `desc-via{template}`, the `--via-template`'s image resampled into
+    `--template`, the reference the group QC report compares subjects with.
   cohort_template/dseg.nii.gz: Atlas labels of `--template` warped to the cohort template.
   fibres/dseg.nii.gz: Atlas labels warped to the subject at the fibre output level, for the per-region fibre metrics.
   qc/dseg.nii.gz: Atlas labels warped to the subject by the quick registration of the `qc` level, used to place the crops.

@@ -20,7 +20,7 @@ placeholders:
   sample: [brain]
   acq: [downsampled]
   stain: [AutoF, abeta, Abeta, Iba1, CD31, YoPro]
-  template: [ABAv3, MouseIn]
+  template: [ABAv3, MouseIn, YoPro99]
   atlas: [all, coarse, mid, fine, roi22, roi82, roi198]
   seg_method: [gmm+n3k1, lantern, vesselfm]
   object_method: [components, watershed]
@@ -91,6 +91,13 @@ scenarios:
     flags: --register_to_mri
     bids: tests/bids_ds_withmri
     args: [--register_to_mri]
+
+  - name: via_template
+    label: Registration via a cohort template
+    flags: --via-template TEMPLATE
+    rulegraph: false
+    level: group
+    args: [--via-template, YoPro99]
 
   - name: cohort_template
     label: Cohort template

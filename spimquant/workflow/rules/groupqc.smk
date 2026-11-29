@@ -55,7 +55,20 @@ groupqc_seg_layers = [
 
 
 def _groupqc_template_ref():
-    """Template image the registration stain is compared with."""
+    """Template image the registration stain is compared with.
+
+    With --via-template, the via template's image of the registration stain
+    resampled into --template: --template's own image has another contrast,
+    so every subject would look poorly registered against it."""
+    if via_template and stain_for_reg in (
+        config["templates"][via_template].get("spim_templates") or {}
+    ):
+        return bids(
+            root=root,
+            template=config["template"],
+            desc=f"via{via_template}",
+            suffix=f"{stain_for_reg}.nii.gz",
+        )
     spim_templates = template.get("spim_templates") or {}
     suffix = (
         stain_for_reg
@@ -206,6 +219,8 @@ rule groupqc_report:
         or [],
         outlier_z=config["groupqc"]["outlier_z"],
         embed_figures=config.get("groupqc_embed_figures", False),
+        # embedded per-atlas figures (region montages, summaries): this atlas only
+        embed_seg=groupqc_outline_seg,
         reg_method=config["registration_method"],
         version=_groupqc_version(),
         quality=config["groupqc"]["image_quality"],

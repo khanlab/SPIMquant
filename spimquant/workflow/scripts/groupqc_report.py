@@ -144,6 +144,18 @@ def _figure_src(path, html_dir, embed):
     return "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
+def _keep_figure(path, embed, embed_seg):
+    """Whether a figure goes in the report.
+
+    Linked figures cost nothing, so all are kept. Embedded ones make the page
+    large (a few MB per subject for the region montages of four atlases), so
+    figures made per atlas are only embedded for the report's own atlas."""
+    if not embed or not embed_seg:
+        return True
+    seg = re.search(r"(?:^|_)seg-([^_]+)_", os.path.basename(path))
+    return seg is None or seg.group(1) == embed_seg
+
+
 def _anchor(label):
     return re.sub(r"[^A-Za-z0-9-]+", "-", label).strip("-")
 
@@ -178,6 +190,7 @@ def build_data(
     group_by=(),
     outlier_z=3.0,
     embed_figures=False,
+    embed_seg=None,
     reg_method="",
     version="",
     quality=80,
@@ -325,6 +338,7 @@ def build_data(
             )
             for f in s["figures"]
             if os.path.exists(f["path"])
+            and _keep_figure(f["path"], embed_figures, embed_seg)
         ]
         out_subjects.append(
             dict(
@@ -476,6 +490,7 @@ if "snakemake" in globals():
         group_by=p.group_by,
         outlier_z=p.outlier_z,
         embed_figures=p.embed_figures,
+        embed_seg=getattr(p, "embed_seg", None),
         reg_method=p.reg_method,
         version=p.version,
         quality=p.quality,

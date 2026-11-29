@@ -12,6 +12,9 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
 
+# most rows a heatmap shows (see create_stats_heatmap)
+MAX_REGIONS = 60
+
 
 def calculate_figure_height(num_rows, base_height=12, base_num_rows=50):
     """Calculate figure height proportional to number of rows.
@@ -55,19 +58,33 @@ def create_stats_heatmap(stats_df, label_df, metric_columns, output_path):
     # Merge with label information
     merged = stats_df.merge(label_df, on="index", how="left", suffixes=("", "_label"))
 
+    # A fine atlas has over a thousand regions: one row each makes an
+    # unreadable figure of tens of MB. Keep the regions with the largest |t|,
+    # in atlas order; every region stays in the table and the maps.
+    note = None
+    tstat_cols = [c for c in merged.columns if c.endswith("_tstat")]
+    if tstat_cols and len(merged) > MAX_REGIONS:
+        strength = merged[tstat_cols].abs().max(axis=1).fillna(0)
+        keep = strength.sort_values(ascending=False).index[:MAX_REGIONS]
+        note = (
+            f"{MAX_REGIONS} of {len(merged)} regions, those with the largest |t|; "
+            "all regions are in the groupstats table"
+        )
+        merged = merged.loc[sorted(keep)]
+
     # Determine what kind of data we have
     has_pvalues = any(col.endswith("_pval") for col in stats_df.columns)
     has_tstats = any(col.endswith("_tstat") for col in stats_df.columns)
 
     if has_pvalues or has_tstats:
         # We have statistical test results
-        create_test_results_heatmap(merged, metric_columns, output_path)
+        create_test_results_heatmap(merged, metric_columns, output_path, note)
     else:
         # We have summary statistics
         create_summary_heatmap(merged, metric_columns, output_path)
 
 
-def create_test_results_heatmap(data, metric_columns, output_path):
+def create_test_results_heatmap(data, metric_columns, output_path, note=None):
     """Create heatmap for statistical test results.
 
     Shows p-values and/or t-statistics in a heatmap format.
@@ -181,6 +198,8 @@ def create_test_results_heatmap(data, metric_columns, output_path):
         ax.set_ylabel("Brain Region")
 
     plt.tight_layout()
+    if note:
+        fig.suptitle(note, fontsize=10, y=1.01)
     plt.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close()
 

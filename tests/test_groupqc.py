@@ -143,3 +143,18 @@ def test_report_flags_bad_subject(group):
     assert '<script type="application/json" id="qc-data">' in page
     table = pd.read_csv(tmp_path / "groupqc.tsv", sep="\t")
     assert table.loc[table.subject == "sub-06", "n_flags"].item() >= 2
+
+
+def test_embedded_per_atlas_figures_only_for_report_atlas():
+    """Embedded reports keep per-atlas figures of the report's atlas only."""
+    from groupqc_report import _keep_figure
+
+    coarse = "sub-1_seg-coarse_from-ABAv3_roisummary.png"
+    fine = "sub-1_stain-Abeta_seg-fine_from-ABAv3_desc-lantern_roimontage.png"
+    no_atlas = "sub-1_stain-Abeta_desc-lantern_segslices.png"
+    # linked: everything
+    assert all(_keep_figure(p, False, "coarse") for p in (coarse, fine, no_atlas))
+    # embedded: the report's atlas, and figures not made per atlas
+    assert _keep_figure(coarse, True, "coarse")
+    assert not _keep_figure(fine, True, "coarse")
+    assert _keep_figure(no_atlas, True, "coarse")

@@ -87,8 +87,11 @@ def make_normalizer(entities):
         alt = "|".join(re.escape(v) for v in sorted(values, key=len, reverse=True))
         if name == "stain":
             subs.append((re.compile(rf"(stain-)({alt})(?=[_.])"), r"\1{stain}"))
+            # template images named by stain: tpl-X_YoPro.nii.gz
+            subs.append((re.compile(rf"(?<=_)({alt})(?=\.nii)"), "{stain}"))
             subs.append((re.compile(rf"(?<=[_/])({alt})\+"), "{stain}+"))
         elif name == "template":
+            subs.append((re.compile(rf"(?<=desc-via)({alt})(?=[_.])"), "{template}"))
             subs.append(
                 (
                     re.compile(rf"(?<![^_/])(space|from|to|tpl)-({alt})(?=[_./])"),

@@ -172,6 +172,7 @@ sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-subject_to-{templ
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-subject_to-{template}_desc-greedy_warp.nii.gz	deform_reg	yes	participant
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-subject_to-{template}_desc-greedy_xfm.nii.gz	compose_subject_to_template_warp	no	participant
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-subject_to-{template}_desc-viacohort_xfm.nii.gz	compose_subject_warp_via_cohort	no	cohort_template
+sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-subject_to-{template}_desc-via{template}_xfm.nii.gz	compose_subject_warp_via_template	no	via_template
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-subject_to-{template}_type-itk_desc-greedyaffine_xfm.txt	convert_ras_to_itk	yes	participant
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-subject_to-{template}_type-itk_desc-initaffine_xfm.txt	cohort_template_affine_to_itk	yes	cohort_template
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-subject_to-{template}_type-ras_desc-greedyaffine_xfm.txt	affine_reg	yes	participant
@@ -181,6 +182,7 @@ sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-{template}_to-sub
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-{template}_to-subject_desc-greedy_warp.nii.gz	deform_reg	yes	participant
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-{template}_to-subject_desc-greedy_xfm.nii.gz	compose_subject_to_template_warp	no	participant
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-{template}_to-subject_desc-viacohort_xfm.nii.gz	compose_subject_warp_via_cohort	no	cohort_template
+sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-{template}_to-subject_desc-via{template}_xfm.nii.gz	compose_subject_warp_via_template	no	via_template
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_from-{template}_to-subject_xfm.nii.gz	select_subject_to_template_warp	no	participant
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_space-SPIM_dof-12_iters-100x100x50x0_radius-2x2x2_gradsigma-3_warpsigma-3_desc-deformwarped_T2w.nii.gz	affine_nlin_reg_mri_to_spim	yes	mri
 sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_space-SPIM_dof-12_iters-100x100x50x0_radius-2x2x2_gradsigma-3_warpsigma-3_desc-linearwarped_T2w.nii.gz	affine_nlin_reg_mri_to_spim	yes	mri
@@ -194,6 +196,9 @@ sub-{subject}/xfm/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space-{t
 sub-{subject}/xfm/sub-{subject}_space-{template}_iters-100x100x50_radius-2x2x2_gradsigma-3_warpsigma-3_desc-deformwarped_T2w.nii.gz	rigid_nlin_reg_mri_to_template	yes	mri
 tpl-{template}/tpl-{template}_anat.nii.gz	import_template_anat	no	participant
 tpl-{template}/tpl-{template}_desc-brain_mask.nii.gz	import_mask	no	participant
+tpl-{template}/tpl-{template}_desc-via{template}_{stain}.nii.gz	warp_via_template_spim_to_template	no	via_template
+tpl-{template}/tpl-{template}_from-{template}_to-{template}_xfm.nii.gz	import_via_template_xfm	no	via_template
 tpl-{template}/tpl-{template}_seg-{atlas}_dseg.itksnap.txt	generic_lut_bids_to_itksnap	no	participant
 tpl-{template}/tpl-{template}_seg-{atlas}_dseg.nii.gz	import_dseg	no	participant
 tpl-{template}/tpl-{template}_seg-{atlas}_dseg.tsv	import_lut_tsv	no	participant
+tpl-{template}/tpl-{template}_{stain}.nii.gz	import_template_spim	no	via_template

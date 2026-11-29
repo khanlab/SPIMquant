@@ -420,6 +420,13 @@ def perform_model_based_contrast(
     pd.DataFrame
         One row per region with columns for each metric's statistics.
     """
+    # label 0 is everything outside the atlas (named Unknown_Label_0 in the
+    # tables): not a region to compare groups in, and painting its statistics
+    # would fill the background of the maps
+    n_outside = int((data["index"] == 0).sum())
+    if n_outside:
+        log.info("Leaving out label 0 (outside the atlas): %d rows.", n_outside)
+        data = data[data["index"] != 0]
     regions = data[["index", "name"]].drop_duplicates()
     log.info(
         "Computing contrasts for %d regions and %d metrics.",
