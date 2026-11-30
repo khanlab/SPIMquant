@@ -1125,11 +1125,6 @@ templates:
       roi198:
         dseg: https://zenodo.org/records/24200821/files/tpl-vachtchatyopro_seg-roi198_dseg.nii.gz
         tsv: https://zenodo.org/records/24200821/files/tpl-vachtchatyopro_seg-roi198_dseg.tsv
-    cohort_warps:
-      warps_dir: /nfs/trident3/lightsheet/prado/mouse_chat_vacht_apoe3_4_aggregated/derivatives/spimquant-templategen-affineinit/cohort_template/work-vachtchatyopro/fireants/buildtemplate/warps
-      orig_template: ABAv3
-      orig_root: /nfs/trident3/lightsheet/prado/mouse_chat_vacht_apoe3_4_aggregated/derivatives/spimquant-templategen-affineinit
-      reg_stain: YoPro
     xfms:
       ABAv3:
         from: https://zenodo.org/records/24200821/files/tpl-vachtchatyopro_from-ABAv3_to-vachtchatyopro_desc-antsMulti_xfm.nii.gz
@@ -1170,11 +1165,6 @@ templates:
       roi198:
         dseg: https://zenodo.org/records/24202310/files/tpl-NeuN10_seg-roi198_dseg.nii.gz
         tsv: https://zenodo.org/records/24202310/files/tpl-NeuN10_seg-roi198_dseg.tsv
-    cohort_warps:
-      warps_dir: /nfs/trident3/lightsheet/khan/template_NeuN/derivatives/spimquant-cohort-template-NeuN/cohort_template/work-NeuN10/fireants/buildtemplate/warps
-      orig_template: ABAv3
-      orig_root: /nfs/trident3/lightsheet/khan/template_NeuN/derivatives/spimquant-cohort-template-NeuN
-      reg_stain: NeuN
     xfms:
       ABAv3:
         from: https://zenodo.org/records/24202310/files/tpl-NeuN10_from-ABAv3_to-NeuN10_desc-antsMulti_xfm.nii.gz
@@ -1215,11 +1205,6 @@ templates:
       roi198:
         dseg: https://zenodo.org/records/24246603/files/tpl-YoPro99_seg-roi198_dseg.nii.gz
         tsv: https://zenodo.org/records/24246603/files/tpl-YoPro99_seg-roi198_dseg.tsv
-    cohort_warps:
-      warps_dir: /nfs/trident3/lightsheet/khan/template_YoPro/derivatives/spimquant-cohort-template-YoPro/cohort_template/work-YoPro99/fireants/buildtemplate/warps
-      orig_template: ABAv3
-      orig_root: /nfs/trident3/lightsheet/khan/template_YoPro/derivatives/spimquant-cohort-template-YoPro
-      reg_stain: YoPro
     xfms:
       ABAv3:
         from: https://zenodo.org/records/24246603/files/tpl-YoPro99_from-ABAv3_to-YoPro99_desc-antsMulti_xfm.nii.gz
@@ -1260,11 +1245,6 @@ templates:
       roi198:
         dseg: https://zenodo.org/records/24568241/files/tpl-Iba1sixty_seg-roi198_dseg.nii.gz
         tsv: https://zenodo.org/records/24568241/files/tpl-Iba1sixty_seg-roi198_dseg.tsv
-    cohort_warps:
-      warps_dir: /nfs/trident3/lightsheet/khan/template_Iba1/derivatives/spimquant-v0.13.0rc1-cohorttemplate/cohort_template/work-Iba1sixty/fireants/buildtemplate/warps
-      orig_template: ABAv3
-      orig_root: /nfs/trident3/lightsheet/khan/template_Iba1/derivatives/spimquant-v0.13.0rc1-cohorttemplate
-      reg_stain: Iba1
     xfms:
       ABAv3:
         from: https://zenodo.org/records/24568241/files/tpl-Iba1sixty_from-ABAv3_to-Iba1sixty_desc-antsMulti_xfm.nii.gz
@@ -1305,11 +1285,6 @@ templates:
       roi198:
         dseg: https://zenodo.org/records/24570359/files/tpl-CD31_seg-roi198_dseg.nii.gz
         tsv: https://zenodo.org/records/24570359/files/tpl-CD31_seg-roi198_dseg.tsv
-    cohort_warps:
-      warps_dir: /nfs/trident3/lightsheet/khan/template_CD31/derivatives/spimquant-v0.13.0rc1-cohorttemplate/cohort_template/work-CD31/fireants/buildtemplate/warps
-      orig_template: ABAv3
-      orig_root: /nfs/trident3/lightsheet/khan/template_CD31/derivatives/spimquant-v0.13.0rc1-cohorttemplate
-      reg_stain: CD31
     xfms:
       ABAv3:
         from: https://zenodo.org/records/24570359/files/tpl-CD31_from-ABAv3_to-CD31_desc-antsMulti_xfm.nii.gz
