@@ -145,13 +145,14 @@ def _get_cohort_rows():
 
 
 def _find_prior_cohort():
-    """The cohort template in the --reuse_derivatives dataset, if it has one.
+    """The cohort template in the dataset transforms are reused from, if any.
 
     With --reg-cohort-template, subjects whose warps are not reused are registered
     to it (instead of building a new template, which would not match the reused
     warps). Returns its stain templates (cohort_stains order, those it has) and
     warps to and from --template, or None.
     """
+    reuse_root = reuse_roots["transforms"]
     prior_root = os.path.join(reuse_root, "cohort_template")
 
     def prior(**kwargs):
@@ -213,12 +214,12 @@ if reg_via_cohort:
         )
     if config.get("template_crop") is not None:
         raise ValueError("--reg-cohort-template does not support --template_crop")
-    if reuse_root and "transforms" in reuse_outputs:
+    if "transforms" in reuse_roots:
         prior_cohort = _find_prior_cohort()
     if prior_cohort:
         print(
             f"[reg-cohort-template] subjects without reused desc-viacohort warps are "
-            f"registered to tpl-{cohort_name} from {reuse_root} (stains "
+            f"registered to tpl-{cohort_name} from {reuse_roots['transforms']} (stains "
             f"{prior_cohort['stains']}); no cohort template is built"
         )
 
@@ -1387,7 +1388,7 @@ if prior_cohort:
             extra_moving=_prior_extra_moving,
 
     rule compose_subject_warp_via_cohort:
-        """Subject<->template warps via the cohort template of --reuse_derivatives.
+        """Subject<->template warps via the cohort template transforms are reused from.
 
         For subjects whose desc-viacohort warps are not in the prior dataset: their
         registration to its cohort template takes the place of a build warp.
@@ -1424,7 +1425,7 @@ if prior_cohort:
 
 
 if reg_via_cohort:
-    if reuse_root and "transforms" in reuse_outputs:
+    if "transforms" in reuse_roots:
 
         ruleorder: reuse_composite_warps > compose_subject_warp_via_cohort
 

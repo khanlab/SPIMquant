@@ -1,5 +1,8 @@
 """Settings checks for --reuse_derivatives (imported by rules/reuse.smk).
 
+Also parses --reuse_outputs, whose items name an output group and, optionally,
+the dataset to reuse it from (``vessels=/path/to/dataset``).
+
 The BIDS path of a segmentation or vessel output names its stain, level and
 method, but not every setting that went into it (e.g. --correction_method for
 a gmm mask, --vessel_threshold for the vesselFM mask). Before reusing such
@@ -71,6 +74,49 @@ REUSE_SETTINGS = {
 }
 
 MISSING = object()
+
+# --reuse_outputs groups (each may come from its own dataset)
+REUSE_GROUPS = ("brainmask", "transforms", "segmentation", "vessels")
+
+
+def parse_reuse_outputs(items, default_root):
+    """Map each --reuse_outputs group to the dataset it is reused from.
+
+    An item is a group name (reused from ``default_root``, i.e.
+    --reuse_derivatives) or ``group=PATH``. Paths are made absolute (with
+    environment variables expanded) but not checked here. Bare names with no
+    --reuse_derivatives are dropped when no item names a path, since that is the
+    default list of a run that reuses nothing; otherwise they are an error.
+    """
+    roots = {}
+    bare = []
+    for item in items or []:
+        name, sep, path = str(item).partition("=")
+        name = name.strip()
+        if name not in REUSE_GROUPS:
+            raise ValueError(
+                f"--reuse_outputs: unknown output '{name}' in '{item}' "
+                f"(choose from {', '.join(REUSE_GROUPS)}, optionally as NAME=PATH)"
+            )
+        if name in roots:
+            raise ValueError(f"--reuse_outputs: '{name}' is given more than once")
+        if sep:
+            if not path.strip():
+                raise ValueError(f"--reuse_outputs: '{item}' has no path after '='")
+            roots[name] = os.path.abspath(os.path.expandvars(path.strip()))
+        elif default_root:
+            roots[name] = os.path.abspath(os.path.expandvars(default_root))
+        else:
+            roots[name] = None
+            bare.append(name)
+    if bare:
+        if len(bare) < len(roots):
+            raise ValueError(
+                f"--reuse_outputs: no dataset to reuse {', '.join(bare)} from; "
+                "give --reuse_derivatives, or write them as NAME=PATH"
+            )
+        return {}
+    return roots
 
 
 def get_setting(cfg, key):

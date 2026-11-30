@@ -27,6 +27,12 @@ mask). Those settings are compared with the prior dataset's
 config/snakebids.yml first, and a group of outputs whose settings differ is not
 reused at all (see scripts/reuse_check.py). Their QC reports are made as usual:
 they are cheap, and show this run's tables.
+
+Each group can come from its own dataset (--reuse_outputs vessels=/path), e.g.
+transforms from a registration run and vessels from a vesselFM run; a group
+given by name only comes from --reuse_derivatives. reuse_roots maps each group
+to its dataset, and every lookup (paths, prior config, cohort template) uses
+the dataset of the group it is for.
 """
 
 import glob as _glob
@@ -35,23 +41,50 @@ import shlex
 
 from snakemake.io import strip_wildcard_constraints as _strip_constraints
 
-reuse_root = config.get("reuse_derivatives")
+from reuse_check import load_prior_config, parse_reuse_outputs
 
-if reuse_root:
-    reuse_root = os.path.abspath(os.path.expandvars(reuse_root))
-    if not os.path.isdir(reuse_root):
-        raise ValueError(f"--reuse_derivatives: '{reuse_root}' is not a directory")
-    if os.path.realpath(reuse_root) == os.path.realpath(root):
+# output group -> the prior dataset it is reused from
+reuse_roots = parse_reuse_outputs(
+    config.get("reuse_outputs"), config.get("reuse_derivatives")
+)
+# the groups that are reused
+reuse_outputs = list(reuse_roots)
+
+for _reuse_dir in sorted(set(reuse_roots.values())):
+    _groups = ", ".join(g for g, d in reuse_roots.items() if d == _reuse_dir)
+    if not os.path.isdir(_reuse_dir):
+        raise ValueError(f"Reusing {_groups}: '{_reuse_dir}' is not a directory")
+    if os.path.realpath(_reuse_dir) == os.path.realpath(root):
         raise ValueError(
-            "--reuse_derivatives must be a different dataset from the output directory"
+            f"Reusing {_groups}: '{_reuse_dir}' must be a different dataset from "
+            "the output directory"
         )
-    if not os.path.exists(os.path.join(reuse_root, "dataset_description.json")):
+    if not os.path.exists(os.path.join(_reuse_dir, "dataset_description.json")):
         print(
-            f"Warning: --reuse_derivatives '{reuse_root}' has no "
+            f"Warning: '{_reuse_dir}' (reusing {_groups}) has no "
             "dataset_description.json; is it a SPIMquant output dataset?"
         )
+    # outputs reused from datasets of different raw data would not line up
+    _prior_bids_dir = (load_prior_config(_reuse_dir) or {}).get("bids_dir")
+    if _prior_bids_dir and os.path.realpath(
+        os.path.expandvars(_prior_bids_dir)
+    ) != os.path.realpath(config["bids_dir"]):
+        print(
+            f"Warning: '{_reuse_dir}' (reusing {_groups}) was made from "
+            f"{_prior_bids_dir}, not {config['bids_dir']}; reused files only match "
+            "if the raw data are the same"
+        )
 
-reuse_outputs = config.get("reuse_outputs") or []
+if (
+    "brainmask" in reuse_roots
+    and "transforms" in reuse_roots
+    and reuse_roots["brainmask"] != reuse_roots["transforms"]
+):
+    print(
+        f"Warning: brain masks are reused from {reuse_roots['brainmask']} but "
+        f"transforms from {reuse_roots['transforms']}; the transforms were "
+        "computed with the brain masks of their own dataset"
+    )
 
 # --reuse_symlink links to the prior dataset instead of copying (composite warps
 # are ~1.5 GB per subject); input paths are absolute, so the links are too.
@@ -61,27 +94,29 @@ reuse_cmd = "ln -s" if config.get("reuse_symlink") else "cp"
 reuse_tree_cmd = "ln -s" if config.get("reuse_symlink") else "cp -rL"
 
 
-def reuse_path(path):
-    """Path in the prior dataset corresponding to an output path under root."""
-    return os.path.join(reuse_root, os.path.relpath(str(path), root))
+def reuse_path(path, group):
+    """Path, in the dataset a group is reused from, of an output path under root."""
+    return os.path.join(reuse_roots[group], os.path.relpath(str(path), root))
 
 
-def print_reuse_summary(name, path, **kwargs):
+def print_reuse_summary(name, path, group, **kwargs):
     """Report how many subjects a reuse rule will find files for."""
-    paths = inputs["spim"].expand(reuse_path(path), **kwargs)
+    paths = inputs["spim"].expand(reuse_path(path, group), **kwargs)
     n_found = sum(os.path.exists(p) for p in paths)
     print(
-        f"Reusing {name} from {reuse_root} for {n_found} of {len(paths)} "
+        f"Reusing {name} from {reuse_roots[group]} for {n_found} of {len(paths)} "
         "subject(s); the rest will be computed"
     )
 
 
-if reuse_root and "brainmask" in reuse_outputs:
+if "brainmask" in reuse_roots:
 
     rule reuse_brainmask:
         """Copy (or link) a brain mask from the prior SPIMquant dataset."""
         input:
-            mask=reuse_path(rules.create_mask_from_gmm_and_prior.output.mask),
+            mask=reuse_path(
+                rules.create_mask_from_gmm_and_prior.output.mask, "brainmask"
+            ),
         output:
             mask=rules.create_mask_from_gmm_and_prior.output.mask,
         localrule: True
@@ -93,6 +128,7 @@ if reuse_root and "brainmask" in reuse_outputs:
     print_reuse_summary(
         "brain masks",
         rules.create_mask_from_gmm_and_prior.output.mask,
+        "brainmask",
         stain=stain_for_reg,
         level=config["registration_level"],
     )
@@ -106,8 +142,8 @@ def _reused_warp(rule_output, legacy_output):
     """
 
     def get_path(wildcards):
-        path = reuse_path(rule_output).format(**wildcards)
-        legacy = reuse_path(legacy_output).format(**wildcards)
+        path = reuse_path(rule_output, "transforms").format(**wildcards)
+        legacy = reuse_path(legacy_output, "transforms").format(**wildcards)
         if (
             wildcards.reg == "greedy"
             and not os.path.exists(path)
@@ -120,7 +156,7 @@ def _reused_warp(rule_output, legacy_output):
     return get_path
 
 
-if reuse_root and "transforms" in reuse_outputs:
+if "transforms" in reuse_roots:
 
     rule reuse_composite_warps:
         """Copy (or link) a method's composite warps from the prior SPIMquant dataset."""
@@ -155,12 +191,18 @@ if reuse_root and "transforms" in reuse_outputs:
     _reuse_legacy = 0
     for desc_path, legacy_path in zip(
         ref_spim.expand(
-            reuse_path(rules.compose_subject_to_template_warp.output.xfm_composite),
+            reuse_path(
+                rules.compose_subject_to_template_warp.output.xfm_composite,
+                "transforms",
+            ),
             template=config["template"],
             reg=_reuse_method,
         ),
         ref_spim.expand(
-            reuse_path(rules.select_subject_to_template_warp.output.xfm_composite),
+            reuse_path(
+                rules.select_subject_to_template_warp.output.xfm_composite,
+                "transforms",
+            ),
             template=config["template"],
         ),
     ):
@@ -173,7 +215,8 @@ if reuse_root and "transforms" in reuse_outputs:
         _reuse_found.append(os.path.exists(desc_path) or _is_legacy)
         _reuse_legacy += _is_legacy
     print(
-        f"Reusing desc-{_reuse_method} composite warps from {reuse_root} for "
+        f"Reusing desc-{_reuse_method} composite warps from "
+        f"{reuse_roots['transforms']} for "
         f"{sum(_reuse_found)} of {len(_reuse_found)} subject(s); the rest will be "
         "computed"
     )
@@ -192,7 +235,6 @@ if reuse_root and "transforms" in reuse_outputs:
 from reuse_check import (
     REUSE_SETTINGS,
     format_differences,
-    load_prior_config,
     setting_differences,
 )
 from seg_plan import SEG_METHOD_PATTERNS
@@ -204,9 +246,9 @@ def _reuse_output(path):
     return directory(path) if path.endswith(".ome.zarr") else path
 
 
-def _reuse_input(path):
+def _reuse_input(path, group):
     """The prior dataset's copy of an output path (minus wildcard regexes)."""
-    return reuse_path(_strip_constraints(str(path)))
+    return reuse_path(_strip_constraints(str(path)), group)
 
 
 def _alternation(values):
@@ -217,14 +259,16 @@ def _seg_method_kind(method):
     return next(k for k, p in SEG_METHOD_PATTERNS.items() if p.match(method))
 
 
-def _reuse_settings_ok(group, what):
-    """Whether a group's settings match the prior dataset's (says why if not)."""
-    if _prior_config is None:
+def _reuse_settings_ok(settings, what, group):
+    """Whether REUSE_SETTINGS[settings] match those of the dataset a group is
+    reused from (says why if not)."""
+    prior_config = _prior_configs.get(group)
+    if prior_config is None:
         return False
-    diffs = setting_differences(_prior_config, config, REUSE_SETTINGS[group])
+    diffs = setting_differences(prior_config, config, REUSE_SETTINGS[settings])
     if diffs:
         print(
-            f"Not reusing {what} from {reuse_root}, settings differ: "
+            f"Not reusing {what} from {reuse_roots[group]}, settings differ: "
             f"{format_differences(diffs)}. They will be computed."
         )
     return not diffs
@@ -244,28 +288,31 @@ def _with_siblings(mask_path, siblings):
     return [mask_path] + [f"{base}_{s}" for s in siblings]
 
 
-def _print_found(what, path_sets, unit):
+def _print_found(what, path_sets, unit, group):
     """How many of ``path_sets`` (files reused together) the prior dataset has."""
     n_found = sum(
-        all(os.path.exists(reuse_path(p)) for p in paths) for paths in path_sets
+        all(os.path.exists(reuse_path(p, group)) for p in paths) for paths in path_sets
     )
     print(
-        f"Reusing {what} from {reuse_root} for {n_found} of {len(path_sets)} "
+        f"Reusing {what} from {reuse_roots[group]} for {n_found} of {len(path_sets)} "
         f"{unit}; the rest will be computed"
     )
 
 
-# reuse rules to define: (name, producing rule's name, wildcard constraints)
+# reuse rules to define:
+# (name, producing rule's name, wildcard constraints, --reuse_outputs group)
 _reuse_specs = []
-_prior_config = None
+# --reuse_outputs group -> config of the dataset it is reused from
+_prior_configs = {}
 
-if reuse_root and {"segmentation", "vessels"} & set(reuse_outputs):
-    _prior_config = load_prior_config(reuse_root)
-    if _prior_config is None:
-        print(
-            f"Not reusing segmentation or vessel outputs from {reuse_root}: it has "
-            "no config/snakebids.yml to check their settings against"
-        )
+for _group in ("segmentation", "vessels"):
+    if _group in reuse_roots:
+        _prior_configs[_group] = load_prior_config(reuse_roots[_group])
+        if _prior_configs[_group] is None:
+            print(
+                f"Not reusing {_group} outputs from {reuse_roots[_group]}: it has "
+                "no config/snakebids.yml to check their settings against"
+            )
 
 
 def _seg_mask_paths(where):
@@ -284,7 +331,7 @@ def _seg_mask_paths(where):
     )
 
 
-if _prior_config is not None and "segmentation" in reuse_outputs:
+if _prior_configs.get("segmentation") is not None:
     _kinds = {m: _seg_method_kind(m) for m in seg_plan.all_seg_methods()}
     # methods whose masks (and SDTs) are reused
     _reused_methods = []
@@ -296,7 +343,7 @@ if _prior_config is not None and "segmentation" in reuse_outputs:
 
     _threshold_kinds = [k for k in ("th", "otsu", "gmm") if k in _kinds.values()]
     if _threshold_kinds and _reuse_settings_ok(
-        "threshold", "th/otsu/gmm segmentation masks"
+        "threshold", "th/otsu/gmm segmentation masks", "segmentation"
     ):
         for kind, producer in [
             ("th", "threshold"),
@@ -309,28 +356,33 @@ if _prior_config is not None and "segmentation" in reuse_outputs:
                         f"reuse_{producer}",
                         producer,
                         {"stain": _alternation(_stains_of_kind(kind))},
+                        "segmentation",
                     )
                 )
         _reused_methods += [m for m, k in _kinds.items() if k in _threshold_kinds]
 
-    if "dog" in _kinds.values() and _reuse_settings_ok("dog", "dog segmentation masks"):
+    if "dog" in _kinds.values() and _reuse_settings_ok(
+        "dog", "dog segmentation masks", "segmentation"
+    ):
         _reuse_specs.append(
             (
                 "reuse_dogthresh",
                 "dogthresh",
                 {"stain": _alternation(_stains_of_kind("dog"))},
+                "segmentation",
             )
         )
         _reused_methods += [m for m, k in _kinds.items() if k == "dog"]
 
     if lantern_stains and _reuse_settings_ok(
-        "lantern_probseg", "LANTERN vote maps (probseg)"
+        "lantern_probseg", "LANTERN vote maps (probseg)", "segmentation"
     ):
         _reuse_specs.append(
             (
                 "reuse_lantern_probseg",
                 "run_lantern_plaques",
                 {"stain": _alternation(lantern_stains)},
+                "segmentation",
             )
         )
         _print_found(
@@ -342,13 +394,15 @@ if _prior_config is not None and "segmentation" in reuse_outputs:
                 )
             ],
             "scan(s)",
+            "segmentation",
         )
-        if _reuse_settings_ok("lantern_mask", "LANTERN plaque masks"):
+        if _reuse_settings_ok("lantern_mask", "LANTERN plaque masks", "segmentation"):
             _reuse_specs.append(
                 (
                     "reuse_lantern_mask",
                     "binarize_lantern_plaques",
                     {"stain": _alternation(lantern_stains)},
+                    "segmentation",
                 )
             )
             _reused_methods += [m for m, k in _kinds.items() if k == "lantern"]
@@ -362,6 +416,7 @@ if _prior_config is not None and "segmentation" in reuse_outputs:
                 for p in _seg_mask_paths(lambda method: method == m)
             ],
             "mask(s)",
+            "segmentation",
         )
         # signed distance transforms of these masks (sdt_stains)
         _reuse_specs.append(
@@ -373,14 +428,14 @@ if _prior_config is not None and "segmentation" in reuse_outputs:
                     "stain": _alternation(list(seg_plan.stains)),
                     "desc": _alternation(_reused_methods),
                 },
+                "segmentation",
             )
         )
 
 if (
-    _prior_config is not None
-    and "vessels" in reuse_outputs
+    _prior_configs.get("vessels") is not None
     and do_vessels
-    and _reuse_settings_ok("vessels", "vessel outputs")
+    and _reuse_settings_ok("vessels", "vessel outputs", "vessels")
 ):
     _vessel_constraints = {
         "stain": _re.escape(stain_for_vessels),
@@ -392,12 +447,15 @@ if (
         "vessel_skeleton_graph",
         "vessel_graph_to_nodes_edges",
     ]:
-        _reuse_specs.append((f"reuse_{producer}", producer, _vessel_constraints))
+        _reuse_specs.append(
+            (f"reuse_{producer}", producer, _vessel_constraints, "vessels")
+        )
     _reuse_specs.append(
         (
             "reuse_vessel_dist",
             "signed_distance_transform",
             {"datatype": "vessels", **_vessel_constraints},
+            "vessels",
         )
     )
     _print_found(
@@ -411,6 +469,7 @@ if (
             )
         ],
         "scan(s)",
+        "vessels",
     )
 
 
@@ -418,14 +477,14 @@ if (
 # prior dataset, so the producing rule is never needed for one output while the
 # reuse rule makes another. Where the outputs are not all in the prior dataset,
 # the input is missing and Snakemake falls back to the producing rule.
-for _name, _producer_name, _constraints in _reuse_specs:
+for _name, _producer_name, _constraints, _group in _reuse_specs:
     _producer = getattr(rules, _producer_name)
 
     rule:
         name:
             _name
         input:
-            **{k: _reuse_input(v) for k, v in _producer.output.items()},
+            **{k: _reuse_input(v, _group) for k, v in _producer.output.items()},
         output:
             # the SDT rule's inline {datatype,seg|vessels} would override the
             # constraint here; elsewhere keep the producer's inline regexes
@@ -480,14 +539,20 @@ def get_regqc_targets(wildcards):
         regqc = [
             qc for qc in regqc if os.path.basename(qc).split("_stain-")[0] not in built
         ]
-    if reuse_root and "transforms" in reuse_outputs and not cohort_warps:
+    if "transforms" in reuse_roots and not cohort_warps:
         reused = ref_spim.expand(
-            reuse_path(rules.compose_subject_to_template_warp.output.xfm_composite),
+            reuse_path(
+                rules.compose_subject_to_template_warp.output.xfm_composite,
+                "transforms",
+            ),
             template=reg_template,
             reg=method,
         )
         legacy = ref_spim.expand(
-            reuse_path(rules.select_subject_to_template_warp.output.xfm_composite),
+            reuse_path(
+                rules.select_subject_to_template_warp.output.xfm_composite,
+                "transforms",
+            ),
             template=reg_template,
         )
         regqc = [

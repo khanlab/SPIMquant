@@ -39,6 +39,37 @@ spimquant /path/to/bids /path/to/derivatives/spimquant_watershed participant \
     --seg_method gmm+n3k1 --object_method watershed --cores all
 ```
 
+## Outputs from several datasets
+
+Each output in `--reuse_outputs` can come from its own dataset, written as
+`NAME=PATH`. A name without a path comes from `--reuse_derivatives`. For
+example, with registration, plaque segmentation and vessel segmentation each
+done in a run of its own:
+
+```bash
+spimquant /path/to/bids /path/to/derivatives/spimquant_all participant \
+    --reuse_derivatives /path/to/derivatives/spimquant_reg \
+    --reuse_outputs brainmask transforms \
+        segmentation=/path/to/derivatives/spimquant_abeta \
+        vessels=/path/to/derivatives/spimquant_vessels \
+    --seg_method Abeta=lantern --cores all
+```
+
+`--reuse_derivatives` is not needed when every output names its path. Each
+dataset is checked on its own: the startup message for each output names the
+dataset it is reused from, and the settings of segmentation and vessel outputs
+are compared with the `config/snakebids.yml` of their own dataset. With
+`--reg-cohort-template`, the cohort template comes from the dataset of
+`transforms`.
+
+SPIMquant warns, but continues, when:
+
+- a dataset was made from a different BIDS directory than the current run
+  (`bids_dir` in its `config/snakebids.yml`): its files only match if the raw
+  data are the same;
+- `brainmask` and `transforms` come from different datasets: the transforms
+  were computed with the brain masks of their own dataset.
+
 ## What is reused
 
 Select with `--reuse_outputs` (default: `brainmask transforms`):
@@ -97,8 +128,8 @@ the dataset you are reusing.
 
 The file name of a mask gives its stain, level and method, but not every
 setting it depends on. Before reusing these outputs, SPIMquant compares the
-settings below with the prior dataset's `config/snakebids.yml` (the resolved
-configuration of the latest run that wrote to it). If any differs, or the prior
+settings below with the `config/snakebids.yml` of the dataset they are reused
+from (the resolved configuration of the latest run that wrote to it). If any differs, or the prior
 configuration does not have it, that group is computed instead of reused, and
 the startup message names the setting:
 

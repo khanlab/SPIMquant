@@ -54,7 +54,9 @@ No. See [Group analysis](usage/group_analysis.md#region-wise-statistics).
 
 Yes, with `--reuse-derivatives`. Brain masks and transforms are reused by
 default; segmentation and vessel masks with `--reuse_outputs ... segmentation
-vessels`. See [Reusing outputs](howto/reuse_derivatives.md).
+vessels`. Each can come from a different earlier run
+(`--reuse_outputs vessels=/path/to/run`). See
+[Reusing outputs](howto/reuse_derivatives.md).
 
 ### "Lock directory exists"
 
