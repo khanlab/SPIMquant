@@ -45,6 +45,7 @@ rule run_vesselfm:
         gpu=config["vessel_n_gpus"] if gpu_available else 0,
         # one task that sees every GPU (see run_lantern_plaques)
         tasks_per_gpu=0,
+        nodes=1,
         cpus_per_gpu=8 if gpu_available else 0,
         # Up to `threads` blocks in flight (~3 GB each at chunk 512 + halo,
         # level 0) plus inference_read_procs readers (~1.6 GB each): measured
