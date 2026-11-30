@@ -111,6 +111,7 @@ rule run_lantern_plaques:
         # Setting this to 0 skips the flag entirely (submit_string.py:82), leaving
         # one task that sees all N GPUs -- which is what DevicePool expects.
         tasks_per_gpu=0,
+        nodes=1,
         cpus_per_gpu=8,
         # Sized by the input at plaque_level, although inference runs on the
         # plaque_iso_res grid; re-check if either is changed from the default.
