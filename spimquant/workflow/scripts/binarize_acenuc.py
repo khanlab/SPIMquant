@@ -63,9 +63,7 @@ def main():
 
     # the probseg stores round(100 p) as uint8
     mask = prob[:1] >= np.rint(100.0 * threshold)
-    print(
-        f"p >= {threshold}: {tuple(prob.shape[1:])} -> {ref.data.shape}", flush=True
-    )
+    print(f"p >= {threshold}: {tuple(prob.shape[1:])} -> {ref.data.shape}", flush=True)
     out = resample_mask(mask, ref.data.shape)
 
     znimg_mask = ref.copy()

@@ -24,7 +24,6 @@ import pandas as pd
 from scipy.ndimage import zoom
 from dask_setup import get_dask_client
 
-
 # A panel is drawn a few hundred pixels wide, so a crop of thousands of voxels
 # is shrunk several-fold on screen; objects of a few voxels (nucleus cores,
 # puncta) then vanish in matplotlib's resampling. The mask is max-pooled to

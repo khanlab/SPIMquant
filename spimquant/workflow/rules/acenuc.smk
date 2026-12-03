@@ -9,7 +9,9 @@ nucleus. Both run only inside the analysis mask (brain, --acenuc_regions,
 from acenuc_mask import effective_regions, segs_needed
 
 acenuc_stains = seg_plan.stains_using("acenuc")
-daepeaks_stains = [s for s in seg_plan.stains if "daepeaks" in seg_plan[s].object_methods]
+daepeaks_stains = [
+    s for s in seg_plan.stains if "daepeaks" in seg_plan[s].object_methods
+]
 
 for _s in acenuc_stains:
     if _s not in (config.get("acenuc_models") or {}):
@@ -219,8 +221,7 @@ rule run_acenuc:
         # blocks, 5.4 h); requested ~0.5 min per GB of the input at level 0,
         # doubled on retry.
         runtime=lambda wildcards, attempt: int(
-            (30 + 0.5 * spim_size_gb(wildcards, 0) / config["acenuc_n_gpus"])
-            * attempt
+            (30 + 0.5 * spim_size_gb(wildcards, 0) / config["acenuc_n_gpus"]) * attempt
         ),
     params:
         zarrnii_kwargs=zarrnii_in_kwargs,

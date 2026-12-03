@@ -191,9 +191,7 @@ class ZarrniiDownsampled:
         dims = [d.lower() for d in self._ngff.dims]
         self._spatial = [d for d in ("z", "y", "x") if d in dims]
         self.factors = [int(f) for f in factors]
-        self._f = {
-            dims.index(d): f for d, f in zip(self._spatial, self.factors)
-        }
+        self._f = {dims.index(d): f for d, f in zip(self._spatial, self.factors)}
         self.shape = tuple(
             max(1, s // self._f.get(i, 1)) for i, s in enumerate(znimg.data.shape)
         )
