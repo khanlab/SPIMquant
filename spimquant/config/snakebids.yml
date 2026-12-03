@@ -396,8 +396,9 @@ parse_args:
       mask at ``segmentation_level`` is that prediction upsampled.  Requires
       a GPU.
 
-      ``acenuc`` – nucleus probability from MIRACL's ACE (UNet + UNETR
-      ensemble) fine-tuned per stain (``acenuc_models`` in the config; NeuN so
+      ``acenuc`` – nucleus probability from ACE (Attarpour et al., Nature
+      Methods 22, 600-611, 2025, doi:10.1038/s41592-024-02583-1; the UNet +
+      UNETR ensemble distributed with MIRACL) fine-tuned per stain (``acenuc_models`` in the config; NeuN so
       far), on the models' own grid (``acenuc_voxel_um``, 1.95 x 1.95 x 2.75
       µm for the 4x lightsheet data) and raw intensities.  Saves the
       probability map; the mask is p >= 0.5.  Its nuclei are counted with
@@ -1800,10 +1801,12 @@ gpu_seg_method_fallbacks:
 gpu_object_method_fallbacks:
   daepeaks: components
 
-# acenuc (--seg_method STAIN=acenuc): nucleus probability from MIRACL's ACE
-# (UNet + UNETR) fine-tuned per stain. Only stains listed in acenuc_models can
-# use it. The ACE weights are not redistributed (derived from GPL-3.0 MIRACL
-# weights; licence confirmation pending), so these are Khan lab cluster paths.
+# acenuc (--seg_method STAIN=acenuc): nucleus probability from ACE, the UNet +
+# UNETR ensemble distributed with MIRACL (Attarpour et al., Nat Methods 2025,
+# doi:10.1038/s41592-024-02583-1), fine-tuned per stain. Only stains listed in
+# acenuc_models can use it. The fine-tuned ACE weights are a modified version of
+# MIRACL's GPL-3.0 weights; until they are published (GPL-3.0, on Hugging Face,
+# see docs/howto/segmentation.md) these are paths on the Khan lab cluster.
 acenuc_models:
   NeuN:
     # ACE fine-tuned on NeuN (strat pseudo-labels + STopo w 1e-3, control DAE)
