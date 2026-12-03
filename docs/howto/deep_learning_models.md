@@ -105,6 +105,34 @@ There are two ways to do this:
 
     The log prints the block plan (`N of M blocks touch brain`), progress with an ETA per block, and the tiles run versus skipped.
 
+## Reading a downsampled grid block by block
+
+A model trained on a downsampled grid (e.g. `acenuc`: Imaris level 0 averaged 2 × 2 in x–y) can read it in two ways. Both use the same zarrnii averaging (`downsample`, i.e. ome-zarr-py `local_mean`) and give **identical voxels**. They differ only in how much has to be read:
+
+- **Average the whole level, then cut out each block**: `load_near_isotropic`, or `ZarrNii.downsample` on the whole image.
+- **Cut out each block, then average only that crop**: `zarrnii_compat.open_zarrnii_downsampled`, selected with `spec["opener"]`.
+
+**Why the order matters.** An image file is stored in pieces (chunks), and a piece is always read whole, even when only part of it is needed. After averaging a whole level, zarrnii regroups the result into pieces of the *input's* chunk size, counted in averaged voxels, so each piece covers twice the input's width per averaged axis. A block whose edges fall inside those bigger pieces has to read them whole.
+
+**Example along one axis.** The file stores pieces of 4 voxels (`[0–3] [4–7] [8–11] [12–15]`), the grid averages pairs of voxels, and a block needs voxels 6–13:
+
+| | Pieces read | Voxels read |
+|---|---|---|
+| Cut, then average | `[4–7] [8–11] [12–15]` | 12 |
+| Average, then cut (averaged pieces cover 8 voxels each) | `[0–7] [8–15]` | 16 |
+
+Both produce the same 4 averaged values.
+
+**On real data** (M11, Imaris level 0 stored in 32 × 128 × 128 chunks, a 512³ block plus a 32-voxel halo), the block edges fall inside the bigger pieces in both x and y:
+- cutting first reads 10 × 10 stored chunks per slab, **1.89 GB per block**;
+- averaging first reads 12 × 12, **2.72 GB per block (+44 %)**, about 30 s more per block from NFS.
+
+The block start is always a multiple of the averaging factor, so the pairs averaged are the same either way.
+
+**Why zarrnii averages this way.** `downsample` is built for whole-image use (writing a pyramid), where everything is read anyway and even, input-sized chunks are what gets written; random access by block is not what it was designed for.
+
+**When it matters.** Only when the grid needs averaging. A model that runs on a pyramid level as is (e.g. LANTERN at 4 µm on Imaris data, read from level 1 unchanged) reads no extra data. A zarrnii option keeping the averaged chunks at "input chunk ÷ factor" would remove the difference for both ways.
+
 ## Tuning
 
 | Option | Effect |
