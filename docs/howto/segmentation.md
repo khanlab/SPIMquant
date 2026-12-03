@@ -232,7 +232,7 @@ pixi run -e gpu spimquant /bids /output participant --seg_method Abeta=lantern,g
 
 Two deep-learning steps for nucleus stains, split like every other method into a mask and its objects:
 
-- **`acenuc` (mask method)**: the foreground probability of [MIRACL](https://miracl.readthedocs.io)'s ACE (a UNet + UNETR ensemble), **fine-tuned per stain**. The weights per stain are in `acenuc_models`; NeuN so far, and a stain without an entry cannot use it. The probability is saved (`desc-acenuc_probseg`, uint8 0–100), and the mask is p ≥ 0.5 (`acenuc_mask_threshold`).
+- **`acenuc` (mask method)**: the foreground probability of ACE ([Attarpour et al., *Nature Methods* 2025](https://doi.org/10.1038/s41592-024-02583-1); the UNet + UNETR ensemble distributed with [MIRACL](https://miracl.readthedocs.io)), **fine-tuned per stain**. The weights per stain are in `acenuc_models`; NeuN so far, and a stain without an entry cannot use it. The probability is saved (`desc-acenuc_probseg`, uint8 0–100), and the mask is p ≥ 0.5 (`acenuc_mask_threshold`).
 - **`daepeaks` (object method)**: a small centre-only network (MONAI UNet trained on synthetic probability maps, `daepeaks_models`) turns the saved probability into a centre heatmap. Its peaks are the nuclei, so touching nuclei are counted separately. It is **only valid with `acenuc`**, and it is `acenuc`'s default object method. Because it reads the saved probability map, it can be re-run with a new model or threshold without re-running ACE.
 
 ```bash
@@ -278,9 +278,20 @@ brain mask  AND  (--acenuc_regions, grown by acenuc_region_margin_um; else the w
 
 **Speed.** On a whole 4× mouse brain (M11, NeuN), ACE took about 28 s per 512³ block on an L40S, about 5–6 h. Only about two thirds of the voxels in blocks that touch the brain are brain, so tile skipping and the default exclusions save part of that. Set `acenuc_n_gpus` / `daepeaks_n_gpus` for several GPUs.
 
-**Models and licence.**
-- **ACE weights.** Fine-tuned from MIRACL's ACE weights (GPL-3.0). They are not redistributed until the licence is confirmed, so `acenuc_models` holds Khan lab cluster paths. The architectures are vendored as plain PyTorch (`ace_arch.py`, Apache-2.0 from MONAI 0.9), so the original weights load with no MIRACL install.
-- **Centre DAE.** Trained in [spim-adapt](https://github.com/khanlab) and exported for SPIMquant, MIT.
+**Models, citation and licence.**
+- **Citation.** `acenuc` is built on ACE; please cite: Attarpour A, Osmann J, Rinaldi A, et al. A deep learning pipeline for three-dimensional brain-wide mapping of local neuronal ensembles in teravoxel light-sheet microscopy. *Nature Methods* 22, 600–611 (2025). [doi:10.1038/s41592-024-02583-1](https://doi.org/10.1038/s41592-024-02583-1)
+- **ACE weights.** Fine-tuned from MIRACL's ACE weights, which are under GPL-3.0. The architectures are vendored as plain PyTorch (`ace_arch.py`, Apache-2.0 from MONAI 0.9), so the weights load with no MIRACL install. For now `acenuc_models` holds paths on the Khan lab cluster, so `acenuc` runs only there until the weights are published.
+- **Licence of the fine-tuned weights (our reading of GPL-3.0, not legal advice).** Fine-tuning modifies the original weights, so the fine-tuned weights are a modified version of a GPL-3.0 work:
+    - **Distributing them is allowed** under GPL-3.0 itself (sections 2 and 5), and the plan is to publish them on Hugging Face, as LANTERN's are.
+    - **That release must:**
+        - be licensed GPL-3.0, with the licence text;
+        - state prominently that the weights are modified (fine-tuned) from MIRACL's ACE weights, with the date (section 5a);
+        - keep the original copyright and attribution, and cite the ACE paper;
+        - make the corresponding source available: the architecture (`ace_arch.py`) and the fine-tuning code and configuration (section 1, "the preferred form of the work for making modifications").
+    - **Before publishing:** check that the ACE weights carry no terms beyond MIRACL's GPL-3.0 code licence, and let the ACE authors know.
+    - **Outputs are not covered:** the GPL does not cover what running the models produces (probability maps, masks, counts; section 2).
+    - **SPIMquant stays MIT** because the weights are a separate download (`storage()`, as for LANTERN), not bundled in the repository or package. They must not be added to it.
+- **Centre DAE.** Trained in spim-adapt and exported for SPIMquant; entirely ours, MIT, so it can be published without these conditions.
 - **Adding a stain.** Add one entry to `acenuc_models` and one to `daepeaks_models`, then validate the result.
 
 **Validation and limitations.**

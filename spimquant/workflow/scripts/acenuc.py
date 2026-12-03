@@ -1,6 +1,8 @@
 """acenuc: nucleus probability with a stain-specific fine-tuned ACE ensemble.
 
-``--seg_method <STAIN>=acenuc``.  MIRACL's ACE (UNet + UNETR ensemble),
+``--seg_method <STAIN>=acenuc``.  ACE (Attarpour et al., Nature Methods 22,
+600-611, 2025, doi:10.1038/s41592-024-02583-1; the UNet + UNETR ensemble
+distributed with MIRACL),
 fine-tuned per stain (``acenuc_models``), on the models' own grid
 (``acenuc_voxel_um``), run through the shared tiled-inference engine.  The
 output is ACE's foreground probability as uint8 (0-100); the mask
