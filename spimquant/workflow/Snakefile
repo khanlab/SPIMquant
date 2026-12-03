@@ -488,7 +488,10 @@ else:
             config["object_method_defaults"],
         )
         _seg_plan_notes += apply_gpu_fallback(
-            seg_plan, gpu_available, config["gpu_seg_method_fallbacks"] or {}
+            seg_plan,
+            gpu_available,
+            config["gpu_seg_method_fallbacks"] or {},
+            config.get("gpu_object_method_fallbacks") or {},
         )
     except SegPlanError as _e:
         raise ValueError(str(_e)) from None
@@ -793,7 +796,7 @@ wildcard_constraints:
     stain="[a-zA-Z0-9]+",
     template="[a-zA-Z0-9]+",
     seg="[a-zA-Z0-9]+",
-    obj="watershed|components",
+    obj="watershed|components|daepeaks",
     pairwise_contrast="[a-zA-Z0-9+_-]+",
     n4_spline="[0-9]+",
     n4_iters="[0-9]+",
@@ -1997,6 +2000,7 @@ include: "rules/auxreg.smk"
 include: "rules/vessels.smk"
 include: "rules/fibres.smk"
 include: "rules/plaques.smk"
+include: "rules/acenuc.smk"
 include: "rules/segmentation.smk"
 # after the rules whose outputs it can reuse
 include: "rules/reuse.smk"

@@ -396,6 +396,16 @@ parse_args:
       mask at ``segmentation_level`` is that prediction upsampled.  Requires
       a GPU.
 
+      ``acenuc`` – nucleus probability from MIRACL's ACE (UNet + UNETR
+      ensemble) fine-tuned per stain (``acenuc_models`` in the config; NeuN so
+      far), on the models' own grid (``acenuc_voxel_um``, 1.95 x 1.95 x 2.75
+      µm for the 4x lightsheet data) and raw intensities.  Saves the
+      probability map; the mask is p >= 0.5.  Its nuclei are counted with
+      ``--object_method daepeaks`` (its default).  Runs only inside the
+      analysis mask (``--acenuc_regions``, ``--acenuc_exclude_regions``;
+      by default the brain without the hippocampus proper and the
+      cerebellum).  Validated in cortex only.  Requires a GPU.
+
       The object method is set separately (``--object_method``); the old
       ``+inst`` suffix is rejected.
     metavar: SPEC
@@ -421,10 +431,48 @@ parse_args:
       and elongation columns.  Needs about twice the memory of
       ``components``.  See the ``instance_*`` config keys.
 
+      ``daepeaks`` – nuclei as the peaks of a centre DAE run on the
+      probability map that ``--seg_method acenuc`` saves (so only with
+      ``acenuc``, and its default there): touching nuclei are counted
+      separately.  One row per nucleus, with ``heat``, ``p_ace`` and
+      ``nvoxels`` columns.  Models per stain in ``daepeaks_models``.
+      Requires a GPU.
+
       ``none`` – no objects: only field fraction and volume for that stain.
     metavar: SPEC
     default: null
     nargs: '+'
+
+  --acenuc_regions:
+    help: >
+      Run ``--seg_method acenuc`` (and ``daepeaks``) only in these atlas
+      regions instead of the whole brain, each as ``[SEG:]NAME``: a name,
+      abbreviation or label index of the atlas segmentation SEG (default
+      ``acenuc_regions_seg``, ``coarse``), e.g. ``Isocortex``,
+      ``"Olfactory areas"``, ``mid:CA``.  Separate by spaces or commas; quote
+      names with spaces.  Without a hemisphere prefix a name means both
+      hemispheres; ``L_`` / ``R_`` selects one.  The regions are grown by
+      ``acenuc_region_margin_um`` so registration error does not clip nuclei
+      at their edge.  Naming a region that is excluded by default
+      (``--acenuc_exclude_regions``) includes it.  ``none``: whole brain.
+      (default: whole brain)
+    metavar: REGION
+    nargs: '+'
+    default:
+
+  --acenuc_exclude_regions:
+    help: >
+      Never run ``acenuc`` / ``daepeaks`` in these atlas regions (same
+      ``[SEG:]NAME`` syntax as ``--acenuc_regions``; exact atlas boundary).
+      An exclusion given here wins over an inclusion.  Regions not analysed
+      are reported as NA in the per-region tables.  ``none``: exclude
+      nothing.  (default: ``acenuc_default_exclude_regions`` in the config,
+      the hippocampal region -- Ammon's horn, dentate gyrus, fasciola cinerea,
+      induseum griseum -- and the cerebellum; the entorhinal cortex and
+      subiculum are kept)
+    metavar: REGION
+    nargs: '+'
+    default:
 
   --gpu:
     group: "SEGMENTATION"
@@ -434,8 +482,9 @@ parse_args:
       ``gpu`` pixi environment; this reflects the environment rather than the
       machine, so it also holds on a GPU-less submit node.  Without a GPU, a
       GPU method that is a built-in default is replaced by its CPU fallback
-      (``gpu_seg_method_fallbacks`` in the config), and one given in
-      ``--seg_method`` is an error.  ``yes`` / ``no`` override the check.
+      (``gpu_seg_method_fallbacks`` and ``gpu_object_method_fallbacks`` in the
+      config), and one given in ``--seg_method`` / ``--object_method`` is an
+      error.  ``yes`` / ``no`` override the check.
       (default: %(default)s)
     choices:
       - auto
@@ -1747,6 +1796,67 @@ object_method_defaults:
 # command line is an error. Add new GPU models here.
 gpu_seg_method_fallbacks:
   lantern: gmm+n3k1
+  acenuc: gmm+n3k1
+gpu_object_method_fallbacks:
+  daepeaks: components
+
+# acenuc (--seg_method STAIN=acenuc): nucleus probability from MIRACL's ACE
+# (UNet + UNETR) fine-tuned per stain. Only stains listed in acenuc_models can
+# use it. The ACE weights are not redistributed (derived from GPL-3.0 MIRACL
+# weights; licence confirmation pending), so these are Khan lab cluster paths.
+acenuc_models:
+  NeuN:
+    # ACE fine-tuned on NeuN (strat pseudo-labels + STopo w 1e-3, control DAE)
+    unet: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/ace/ft_neun_ctrl_strat_stopo_w1e-3/unet.pth
+    unetr: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/ace/ft_neun_ctrl_strat_stopo_w1e-3/unetr.pth
+# The models' grid, x y z in um (the 4x lightsheet data with x-y binned 2 x 2).
+# Reached from the coarsest pyramid level at or below acenuc_level by integer
+# block averaging: level 0 binned (1, 2, 2) for an Imaris pyramid that halves z
+# too, level 1 as is for one that halves only x-y. Outputs on it are named
+# level-1p95x1p95x2p75um.
+acenuc_voxel_um: [1.95, 1.95, 2.75]
+acenuc_level: 1
+# How that grid is read (identical voxels, checked on M11): zarrnii = zarrnii's
+# downsample on each block's crop; binned = dask coarsen, float32 mean floored.
+acenuc_reader: zarrnii
+# Blocks (each scaled by the 0.05 / 99.95 percentiles of its own core, ACE's
+# normalisation) and the halo read around them, in voxels.
+acenuc_block: 512
+acenuc_halo: 32
+acenuc_batch_size: 4
+acenuc_n_gpus: 1
+# Blocks in flight (being read, waiting for a GPU, or on one). Reading Imaris
+# level 0 over NFS is ~1 min per block per reader against ~30 s of GPU, so
+# several must overlap. Each holds ~4-5 GB.
+acenuc_blocks_in_flight: 6
+# The p >= threshold mask (field fraction, QC, generic object methods).
+acenuc_mask_threshold: 0.5
+# Analysis mask (--acenuc_regions, --acenuc_exclude_regions): atlas used for
+# names without a SEG: prefix, margin kept around included regions, and the
+# default exclusions. The atlases are flat: the hippocampal region (CA, DG, FC, IG)
+# is only separate from the entorhinal cortex / subiculum (RHP) in "mid".
+acenuc_regions_seg: coarse
+acenuc_region_margin_um: 100
+acenuc_default_exclude_regions:
+  - mid:CA
+  - mid:DG
+  - mid:FC
+  - mid:IG
+  - coarse:CB
+# Regions with less than this fraction inside the analysis mask are reported
+# as NA (not 0) in the acenuc per-region tables.
+acenuc_min_coverage: 0.5
+
+# daepeaks (--object_method STAIN=daepeaks): centre DAE per stain, exported
+# with spim-adapt dae_centres/export_spimquant.py (MIT). Threshold and radius
+# default to the checkpoint's readout (0.4, 3 um) when null.
+daepeaks_models:
+  NeuN: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/dae/centre_dae_c1b_wmse_spimquant.pt
+daepeaks_threshold: null
+daepeaks_radius_um: null
+daepeaks_batch_size: 4
+daepeaks_n_gpus: 1
+daepeaks_blocks_in_flight: 6
 
 # Signed distance transforms of these stains' primary masks are sampled at every
 # object (column <stain>_sdt, mm). The vessel stain is always included when

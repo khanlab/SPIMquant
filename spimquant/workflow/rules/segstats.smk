@@ -129,9 +129,21 @@ def fieldfracstats_path(stain, desc, **kwargs):
     )
 
 
+def analysis_coverage_input(wildcards):
+    """acenuc only: the fraction of each region inside its analysis mask."""
+    if wildcards.desc != "acenuc":
+        return []
+    return acenuc_coverage_path.format(**wildcards)
+
+
 rule merge_into_segstats_tsv:
-    """Per-region statistics of one stain and one (seg method, object method)."""
+    """Per-region statistics of one stain and one (seg method, object method).
+
+    For acenuc, regions mostly outside its analysis mask (excluded regions, or
+    outside --acenuc_regions) are NA, with a coverage column.
+    """
     input:
+        analysis_coverage_tsv=analysis_coverage_input,
         regionprops_tsv=rules.map_regionprops_to_atlas_rois.output.regionprops_tsv,
         counts_tsv=rules.map_regionprops_to_atlas_rois.output.counts_tsv,
         fieldfrac_tsv=bids(
@@ -164,6 +176,8 @@ rule merge_into_segstats_tsv:
     resources:
         mem_mb=2000,
         runtime=10,
+    params:
+        min_coverage=config.get("acenuc_min_coverage", 0.5),
     script:
         "../scripts/merge_into_segstats_tsv.py"
 

@@ -86,6 +86,35 @@ class ModelAdapter:
         """
         raise NotImplementedError
 
+    #: dtype of the staged per-block output; None keeps the engine's choice
+    #: (tile_dtype under merge_mode="max", float32 otherwise).  Set it when
+    #: finish_block returns something else, e.g. uint8 probabilities.
+    store_dtype = None
+
+    def prepare_block(self, vol, inner):
+        """Block-level preprocessing, before the block is cut into tiles.
+
+        ``vol`` is the halo-grown block, (z, y, x) float32 raw intensities on
+        the CPU, and ``inner`` its core as slices into it.  The default is
+        the identity: models normalise per tile in ``predict_tiles``.  Models
+        trained on statistics of a whole block (e.g. ACE: the core's 0.05 /
+        99.95 percentiles) do it here instead, once per block.
+        """
+        return vol
+
+    def finish_block(self, merged, vol, brain, inner):
+        """Block-level postprocessing of the merged output, before it is staged.
+
+        ``merged`` is the (n_out, z, y, x) NumPy output over the halo-grown
+        block, ``vol`` the block as given to the tiles (after prepare_block),
+        ``brain`` the brain mask sampled on it, ``inner`` the core.
+        Returns ``(stored, records)``: the array to stage (same shape; cast to
+        ``store_dtype`` if set), and anything per block for ``run_inference``'s
+        ``on_records`` callback (e.g. detected points), or None.  The default
+        stages ``merged`` unchanged, with no records.
+        """
+        return merged, None
+
     def finalize(self, merged):
         """Map the merged (n_out, z, y, x) dask array to the stored output."""
         return merged.astype(np.float32)
@@ -110,6 +139,10 @@ class TilingConfig:
     chunk: int = 512
     merge_mode: str = "gaussian"
     n_gpus: int = 1
+    #: halo read around each block; None = tile - stride (the tile overlap).
+    #: Set it for models whose tiles do not overlap but that still need
+    #: context across block boundaries.
+    halo_voxels: int | None = None
 
     def __post_init__(self):
         if self.merge_mode not in MERGE_MODES:
@@ -122,6 +155,8 @@ class TilingConfig:
             )
         if self.chunk < self.tile:
             raise ValueError(f"chunk {self.chunk} is smaller than tile {self.tile}")
+        if self.halo_voxels is not None and self.halo_voxels < 0:
+            raise ValueError(f"halo_voxels must be >= 0, got {self.halo_voxels}")
 
     @classmethod
     def from_overlap(cls, tile, overlap, **kwargs):
@@ -132,6 +167,8 @@ class TilingConfig:
 
     @property
     def halo(self) -> int:
+        if self.halo_voxels is not None:
+            return int(self.halo_voxels)
         return self.tile - self.stride
 
 
@@ -446,13 +483,28 @@ def block_plan(shape, chunks, halo):
 _READER = {}
 
 
+def open_spec(spec):
+    """Open the lazy (c, z, y, x) inference array that `spec` describes.
+
+    ``spec`` holds the opener's arguments; an optional ``"opener"`` key names
+    a function in ``zarrnii_compat`` (default ``open_inference_array``), e.g.
+    ``"open_zarrnii_downsampled"`` for a fixed grid reached by integer block
+    averaging.  It is a name rather than a function so that the spec stays
+    plain data for the spawned reader processes.
+    """
+    import zarrnii_compat
+
+    spec = dict(spec)
+    opener = getattr(zarrnii_compat, spec.pop("opener", None) or "open_inference_array")
+    return opener(**spec)
+
+
 def _reader_init(spec, n_threads):
     """Open the inference array once in a reader process (see BlockReader)."""
     import dask
-    from zarrnii_compat import open_inference_array
 
     dask.config.set(scheduler="threads", num_workers=n_threads)
-    _READER["data"] = open_inference_array(**spec)
+    _READER["data"] = open_spec(spec)
 
 
 def _read_block(outer):
@@ -467,7 +519,7 @@ class BlockReader:
     threads in a single process cannot exceed one stream (~20-40 MB/s on the
     cluster's NFS); separate processes each get their own stream and scale
     to what the storage delivers.  Each worker opens the array once, at
-    start, from `spec` (the arguments to open_inference_array); a request
+    start, from `spec` (see open_spec); a request
     then ships only the slice tuple out and the block back.  Shipping the
     dask graph itself per block, as a distributed client would, costs
     ~100 MB of pickling per request on an Imaris pyramid and starves the
@@ -490,7 +542,18 @@ class BlockReader:
 
 
 def run_blocks(
-    shape, block_chunks, brain_of, read, predict, out, tile, stride, n_workers
+    shape,
+    block_chunks,
+    brain_of,
+    read,
+    predict,
+    out,
+    tile,
+    stride,
+    n_workers,
+    halo=None,
+    with_item=False,
+    on_records=None,
 ):
     """Predict every block that touches brain and write its output into `out`.
 
@@ -507,8 +570,14 @@ def run_blocks(
     Reads are issued as they are needed rather than all up front, so after the
     first wave the pool settles into a pipeline: some threads reading, some
     on a GPU, rather than everyone reading at once and then everyone waiting.
+
+    `halo` defaults to ``tile - stride``.  With `with_item`, `predict` is
+    called as ``predict(vol, brain, item)`` (item = (core, outer, inner)) and
+    may return ``(result, records)``; records that are not None go to
+    ``on_records(item, records)``, called from the worker threads.
     """
-    halo = tile - stride
+    if halo is None:
+        halo = tile - stride
     plan = block_plan(shape[-3:], block_chunks[-3:], halo)
     todo = [item for item in plan if brain_of(item[1]).any()]
     print(
@@ -524,8 +593,16 @@ def run_blocks(
         core, outer, inner = item
         brain = brain_of(outer)
         vol = read(outer)  # (1, z, y, x): single input channel, asserted by caller
-        result = predict(vol[0].astype(np.float32), brain)  # (n_out, z, y, x)
+        records = None
+        if with_item:
+            result = predict(vol[0].astype(np.float32), brain, item)
+            if isinstance(result, tuple):
+                result, records = result
+        else:
+            result = predict(vol[0].astype(np.float32), brain)  # (n_out, z, y, x)
         out[(slice(None),) + core] = result[(slice(None),) + inner]
+        if records is not None and on_records is not None:
+            on_records(item, records)
         with lock:
             done += 1
             n = done
@@ -546,12 +623,21 @@ def run_blocks(
 
 @contextlib.contextmanager
 def run_inference(
-    adapter, spec, config, *, mask_path=None, threads=8, read_procs=None, tmpdir=None
+    adapter,
+    spec,
+    config,
+    *,
+    mask_path=None,
+    threads=8,
+    read_procs=None,
+    tmpdir=None,
+    on_records=None,
 ):
     """Run `adapter` over the image described by `spec`; yield the output.
 
     `spec` holds the arguments to ``zarrnii_compat.open_inference_array``
-    (path, level, target_scale, channel_labels and any from_file kwargs), and
+    (path, level, target_scale, channel_labels and any from_file kwargs), or
+    to another opener named by its ``"opener"`` key (see open_spec), and
     must select a single channel.  Yields a lazy (n_out, z, y, x) dask array,
     already passed through ``adapter.finalize`` and chunked like the blocks;
     it reads from a temporary zarr that is removed when the context exits, so
@@ -565,12 +651,16 @@ def run_inference(
     the cluster: ~11 MB/s from one, ~47 MB/s from 16), but each reader holds
     its own copy of the input's dask graph (~1.6 GB for a level-0 Imaris
     image).
+
+    Each block goes through ``adapter.prepare_block`` before tiling and
+    ``adapter.finish_block`` after merging (identity by default).  Records
+    that finish_block returns are passed to ``on_records(item, records)``
+    with the block's (core, outer, inner) slices, from the worker threads.
     """
     import dask.array as da
     import zarr
-    from zarrnii_compat import open_inference_array
 
-    data = open_inference_array(**spec)
+    data = open_spec(spec)
     if data.ndim != 4 or data.shape[0] != 1:
         raise ValueError(
             f"expected a single-channel (c,z,y,x) image, got shape {data.shape}"
@@ -588,9 +678,18 @@ def run_inference(
         flush=True,
     )
 
-    def predict(vol, brain_vol):
+    # The block hooks are optional, so adapters that do not subclass
+    # ModelAdapter keep working.
+    prepare_block = getattr(adapter, "prepare_block", None)
+    finish_block = getattr(adapter, "finish_block", None)
+    store_dtype = getattr(adapter, "store_dtype", None)
+
+    def predict(vol, brain_vol, item):
+        inner = item[2]
+        if prepare_block is not None:
+            vol = prepare_block(vol, inner)
         with pool.acquire() as (device, model):
-            return predict_block(
+            merged = predict_block(
                 vol,
                 lambda tiles: adapter.predict_tiles(model, tiles),
                 n_out=adapter.n_out,
@@ -603,6 +702,12 @@ def run_inference(
                 merge_mode=config.merge_mode,
                 tile_dtype=adapter.tile_dtype,
             )
+        stored, records = merged, None
+        if finish_block is not None:
+            stored, records = finish_block(merged, vol, brain_vol, inner)
+        if store_dtype is not None:
+            stored = np.asarray(stored).astype(store_dtype, copy=False)
+        return stored, records
 
     # Outputs are staged in a temporary zarr, block by block, then read back
     # lazily for the caller's writer.  Overwhelmingly zero outside the brain,
@@ -614,7 +719,11 @@ def run_inference(
             mode="w",
             shape=(adapter.n_out,) + data.shape[1:],
             chunks=(1,) + (config.chunk,) * 3,
-            dtype=adapter.tile_dtype if config.merge_mode == "max" else np.float32,
+            dtype=(
+                store_dtype
+                if store_dtype is not None
+                else adapter.tile_dtype if config.merge_mode == "max" else np.float32
+            ),
         )
         read = BlockReader(spec, n_procs=max(1, read_procs or threads // 2))
         try:
@@ -628,6 +737,9 @@ def run_inference(
                 config.tile,
                 config.stride,
                 n_workers=threads,
+                halo=config.halo,
+                with_item=True,
+                on_records=on_records,
             )
         finally:
             read.close()
