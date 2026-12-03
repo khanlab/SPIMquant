@@ -278,6 +278,9 @@ brain mask  AND  (--acenuc_regions, grown by acenuc_region_margin_um; else the w
 
 **Speed.** On a whole 4× mouse brain (M11, NeuN), ACE took about 28 s per 512³ block on an L40S, about 5–6 h. Only about two thirds of the voxels in blocks that touch the brain are brain, so tile skipping and the default exclusions save part of that. Set `acenuc_n_gpus` / `daepeaks_n_gpus` for several GPUs.
 
+!!! note "Optimisation under test"
+    The defaults are deliberately conservative: one GPU, float32 (cuDNN TF32 on, matmul TF32 off, as the original ACE), 6 blocks in flight. Being tested: 2 GPUs per job (`acenuc_n_gpus`, `daepeaks_n_gpus`, with more blocks in flight, to see whether reading level 0 over NFS keeps up), bf16 autocast and matmul TF32 (faster, but must match the float32 counts), and larger tile batches. The defaults will change only once a setting is shown to give the same nuclei faster.
+
 **Models, citation and licence.**
 - **Citation.** `acenuc` is built on ACE; please cite: Attarpour A, Osmann J, Rinaldi A, et al. A deep learning pipeline for three-dimensional brain-wide mapping of local neuronal ensembles in teravoxel light-sheet microscopy. *Nature Methods* 22, 600–611 (2025). [doi:10.1038/s41592-024-02583-1](https://doi.org/10.1038/s41592-024-02583-1)
 - **ACE weights.** Fine-tuned from MIRACL's ACE weights, which are under GPL-3.0. The architectures are vendored as plain PyTorch (`ace_arch.py`, Apache-2.0 from MONAI 0.9), so the weights load with no MIRACL install. For now `acenuc_models` holds paths on the Khan lab cluster, so `acenuc` runs only there until the weights are published.
