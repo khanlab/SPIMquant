@@ -106,7 +106,7 @@ rule qc_segmentation_overview:
         ),
     threads: 4
     resources:
-        mem_mb=2000,
+        mem_mb=32000,
         runtime=30,
     params:
         level=config["registration_level"],
@@ -147,7 +147,7 @@ rule qc_vessels_overview:
         ),
     threads: 4
     resources:
-        mem_mb=2000,
+        mem_mb=32000,
         runtime=30,
     params:
         level=config["registration_level"],
