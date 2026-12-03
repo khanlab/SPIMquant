@@ -1826,6 +1826,9 @@ acenuc_reader: zarrnii
 # normalisation) and the halo read around them, in voxels.
 acenuc_block: 512
 acenuc_halo: 32
+# Optimisation under test: 2 GPUs (with ~12 blocks in flight), bf16 / matmul TF32,
+# larger batches. These defaults (1 GPU, float32) stay until a setting is shown to
+# give the same nuclei faster.
 acenuc_batch_size: 4
 acenuc_n_gpus: 1
 # Blocks in flight (being read, waiting for a GPU, or on one). Reading Imaris
