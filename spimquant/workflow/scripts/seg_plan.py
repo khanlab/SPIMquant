@@ -30,6 +30,7 @@ def object_applies(seg_method, object_method):
     needs = OBJECT_METHOD_SEG_METHODS.get(object_method)
     return needs is None or seg_method in needs
 
+
 # Mask methods. ``p`` is the decimal separator, so names stay BIDS-safe.
 _NUM = r"[0-9]+(?:p[0-9]+)?"
 SEG_METHOD_PATTERNS = {

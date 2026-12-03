@@ -81,7 +81,7 @@ def _bare(name):
     n = name.strip()
     for pre in ("L_", "R_", "Left ", "Right ", "left_", "right_"):
         if n.startswith(pre):
-            n = n[len(pre):]
+            n = n[len(pre) :]
             break
     return n.lower()
 
@@ -119,9 +119,10 @@ def resolve_names(by_index, names, seg="atlas"):
             missing.append(w)
         labels |= hit
     if missing:
-        known = sorted({_bare(n) for n, _ in by_index.values()} | {
-            _bare(a) for _, a in by_index.values() if a
-        })
+        known = sorted(
+            {_bare(n) for n, _ in by_index.values()}
+            | {_bare(a) for _, a in by_index.values() if a}
+        )
         raise ValueError(
             f"acenuc regions {missing} not found in the {seg} atlas; its names and "
             f"abbreviations include {known[:60]}"
@@ -172,7 +173,9 @@ def grow(mask, margin_um, zooms_um):
     return ndimage.binary_dilation(mask, structure=ball)
 
 
-def build_mask(brain, zooms_um, include_by_seg, exclude_by_seg, atlas_on_grid, margin_um):
+def build_mask(
+    brain, zooms_um, include_by_seg, exclude_by_seg, atlas_on_grid, margin_um
+):
     """The analysis mask (bool, the brain mask's grid).
 
     `atlas_on_grid(seg)` returns that segmentation's labels on the brain grid.
@@ -238,9 +241,9 @@ def main_mask():
 
     zooms = _zooms_um(brain_img)
     kept = build_mask(brain, zooms, inc, exc, atlas_on_grid, float(p.margin_um))
-    nib.Nifti1Image(kept.astype(np.uint8), brain_img.affine, brain_img.header).to_filename(
-        snakemake.output.mask
-    )
+    nib.Nifti1Image(
+        kept.astype(np.uint8), brain_img.affine, brain_img.header
+    ).to_filename(snakemake.output.mask)
     report = {
         "include": list(p.include),
         "exclude": list(p.exclude),
@@ -266,7 +269,12 @@ def main_coverage():
     while dseg.ndim > 3:
         dseg = dseg[..., 0]
     # every atlas voxel, looked up in the (coarser) mask
-    mask_on_dseg = sample_labels(mask.astype(np.int64), mask_img.affine, dseg.shape, dseg_img.affine) > 0
+    mask_on_dseg = (
+        sample_labels(
+            mask.astype(np.int64), mask_img.affine, dseg.shape, dseg_img.affine
+        )
+        > 0
+    )
     rows = coverage_table(dseg, mask_on_dseg, read_labels(snakemake.input.label_tsv))
     # csv quotes names that hold the delimiter, as some atlas names do
     with open(snakemake.output.tsv, "w", newline="") as f:

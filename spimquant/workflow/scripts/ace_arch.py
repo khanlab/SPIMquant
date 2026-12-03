@@ -46,6 +46,7 @@ checkpoint has them), but applies them only if the channels or stride change.
 Newer MONAI creates them only when used, so they must not be "restored" as
 active layers.
 """
+
 from typing import Optional, Sequence, Tuple, Union
 
 import numpy as np
@@ -55,15 +56,34 @@ import torch.nn as nn
 IntOrSeq = Union[Sequence[int], int]
 
 # ACE's settings, from MIRACL's seg/config_unetr.yml and ace_prepare_model_transform.py
-ACE_UNET = dict(spatial_dims=3, in_channels=1, out_channels=2, channels=(16, 32, 64, 128, 256),
-                strides=(2, 2, 2, 2), num_res_units=2, dropout=0.2, norm="batch")
-ACE_UNETR = dict(in_channels=1, out_channels=2, img_size=(96, 96, 96), feature_size=16, hidden_size=768,
-                 mlp_dim=3072, num_heads=12, dropout_rate=0.2, res_block=True, norm_name="batch")
+ACE_UNET = dict(
+    spatial_dims=3,
+    in_channels=1,
+    out_channels=2,
+    channels=(16, 32, 64, 128, 256),
+    strides=(2, 2, 2, 2),
+    num_res_units=2,
+    dropout=0.2,
+    norm="batch",
+)
+ACE_UNETR = dict(
+    in_channels=1,
+    out_channels=2,
+    img_size=(96, 96, 96),
+    feature_size=16,
+    hidden_size=768,
+    mlp_dim=3072,
+    num_heads=12,
+    dropout_rate=0.2,
+    res_block=True,
+    norm_name="batch",
+)
 
 
 # ----------------------------------------------------------------------------
 # layer factories (monai/networks/layers/factories.py, utils.py), resolved
 # ----------------------------------------------------------------------------
+
 
 def _split_args(args):
     if isinstance(args, str):
@@ -97,11 +117,14 @@ def get_dropout_layer(p, dropout_dim=1):
 # monai/networks/layers/convutils.py, simplelayers.py
 # ----------------------------------------------------------------------------
 
+
 def same_padding(kernel_size, dilation=1):
     k = np.atleast_1d(kernel_size)
     d = np.atleast_1d(dilation)
     if np.any((k - 1) * dilation % 2 == 1):
-        raise NotImplementedError("Same padding not available for kernel_size=%s and dilation=%s." % (k, d))
+        raise NotImplementedError(
+            "Same padding not available for kernel_size=%s and dilation=%s." % (k, d)
+        )
     p = tuple(int(v) for v in (k - 1) / 2 * d)
     return p if len(p) > 1 else p[0]
 
@@ -127,15 +150,26 @@ class SkipConnection(nn.Module):
 # monai/networks/blocks/acti_norm.py, convolutions.py
 # ----------------------------------------------------------------------------
 
+
 class ADN(nn.Sequential):
     """Norm / Dropout / Activation in the given order (submodules named 'N', 'D', 'A')."""
 
-    def __init__(self, ordering="NDA", in_channels=None, act="RELU", norm=None, norm_dim=None,
-                 dropout=None, dropout_dim=None):
+    def __init__(
+        self,
+        ordering="NDA",
+        in_channels=None,
+        act="RELU",
+        norm=None,
+        norm_dim=None,
+        dropout=None,
+        dropout_dim=None,
+    ):
         super().__init__()
         op = {"A": None, "D": None, "N": None}
         if norm is not None:
-            op["N"] = get_norm_layer(norm, spatial_dims=norm_dim or dropout_dim, channels=in_channels)
+            op["N"] = get_norm_layer(
+                norm, spatial_dims=norm_dim or dropout_dim, channels=in_channels
+            )
         if act is not None:
             op["A"] = get_act_layer(act)
         if dropout is not None:
@@ -148,10 +182,26 @@ class ADN(nn.Sequential):
 class Convolution(nn.Sequential):
     """Conv (or transposed conv) as submodule 'conv', then optional ADN as 'adn'."""
 
-    def __init__(self, spatial_dims, in_channels, out_channels, strides: IntOrSeq = 1, kernel_size: IntOrSeq = 3,
-                 adn_ordering="NDA", act="PRELU", norm="INSTANCE", dropout=None, dropout_dim=1,
-                 dilation: IntOrSeq = 1, groups=1, bias=True, conv_only=False, is_transposed=False,
-                 padding=None, output_padding=None):
+    def __init__(
+        self,
+        spatial_dims,
+        in_channels,
+        out_channels,
+        strides: IntOrSeq = 1,
+        kernel_size: IntOrSeq = 3,
+        adn_ordering="NDA",
+        act="PRELU",
+        norm="INSTANCE",
+        dropout=None,
+        dropout_dim=1,
+        dilation: IntOrSeq = 1,
+        groups=1,
+        bias=True,
+        conv_only=False,
+        is_transposed=False,
+        padding=None,
+        output_padding=None,
+    ):
         super().__init__()
         if spatial_dims != 3:
             raise NotImplementedError("3D only")
@@ -164,22 +214,63 @@ class Convolution(nn.Sequential):
         if is_transposed:
             if output_padding is None:
                 output_padding = stride_minus_kernel_padding(1, strides)
-            conv = nn.ConvTranspose3d(in_channels, out_channels, kernel_size=kernel_size, stride=strides,
-                                      padding=padding, output_padding=output_padding, groups=groups, bias=bias,
-                                      dilation=dilation)
+            conv = nn.ConvTranspose3d(
+                in_channels,
+                out_channels,
+                kernel_size=kernel_size,
+                stride=strides,
+                padding=padding,
+                output_padding=output_padding,
+                groups=groups,
+                bias=bias,
+                dilation=dilation,
+            )
         else:
-            conv = nn.Conv3d(in_channels, out_channels, kernel_size=kernel_size, stride=strides, padding=padding,
-                             dilation=dilation, groups=groups, bias=bias)
+            conv = nn.Conv3d(
+                in_channels,
+                out_channels,
+                kernel_size=kernel_size,
+                stride=strides,
+                padding=padding,
+                dilation=dilation,
+                groups=groups,
+                bias=bias,
+            )
         self.add_module("conv", conv)
         if not conv_only:
-            self.add_module("adn", ADN(ordering=adn_ordering, in_channels=out_channels, act=act, norm=norm,
-                                       norm_dim=self.dimensions, dropout=dropout, dropout_dim=dropout_dim))
+            self.add_module(
+                "adn",
+                ADN(
+                    ordering=adn_ordering,
+                    in_channels=out_channels,
+                    act=act,
+                    norm=norm,
+                    norm_dim=self.dimensions,
+                    dropout=dropout,
+                    dropout_dim=dropout_dim,
+                ),
+            )
 
 
 class ResidualUnit(nn.Module):
-    def __init__(self, spatial_dims, in_channels, out_channels, strides: IntOrSeq = 1, kernel_size: IntOrSeq = 3,
-                 subunits=2, adn_ordering="NDA", act="PRELU", norm="INSTANCE", dropout=None, dropout_dim=1,
-                 dilation: IntOrSeq = 1, bias=True, last_conv_only=False, padding=None):
+    def __init__(
+        self,
+        spatial_dims,
+        in_channels,
+        out_channels,
+        strides: IntOrSeq = 1,
+        kernel_size: IntOrSeq = 3,
+        subunits=2,
+        adn_ordering="NDA",
+        act="PRELU",
+        norm="INSTANCE",
+        dropout=None,
+        dropout_dim=1,
+        dilation: IntOrSeq = 1,
+        bias=True,
+        last_conv_only=False,
+        padding=None,
+    ):
         super().__init__()
         self.dimensions = spatial_dims
         self.in_channels = in_channels
@@ -192,17 +283,33 @@ class ResidualUnit(nn.Module):
         subunits = max(1, subunits)
         for su in range(subunits):
             conv_only = last_conv_only and su == (subunits - 1)
-            unit = Convolution(self.dimensions, schannels, out_channels, strides=sstrides, kernel_size=kernel_size,
-                               adn_ordering=adn_ordering, act=act, norm=norm, dropout=dropout,
-                               dropout_dim=dropout_dim, dilation=dilation, bias=bias, conv_only=conv_only,
-                               padding=padding)
+            unit = Convolution(
+                self.dimensions,
+                schannels,
+                out_channels,
+                strides=sstrides,
+                kernel_size=kernel_size,
+                adn_ordering=adn_ordering,
+                act=act,
+                norm=norm,
+                dropout=dropout,
+                dropout_dim=dropout_dim,
+                dilation=dilation,
+                bias=bias,
+                conv_only=conv_only,
+                padding=padding,
+            )
             self.conv.add_module("unit%d" % su, unit)
             schannels, sstrides = out_channels, 1
         if np.prod(strides) != 1 or in_channels != out_channels:
             rkernel_size, rpadding = kernel_size, padding
-            if np.prod(strides) == 1:  # only the number of channels changes: 1x1 kernel, no padding
+            if (
+                np.prod(strides) == 1
+            ):  # only the number of channels changes: 1x1 kernel, no padding
                 rkernel_size, rpadding = 1, 0
-            self.residual = nn.Conv3d(in_channels, out_channels, rkernel_size, strides, rpadding, bias=bias)
+            self.residual = nn.Conv3d(
+                in_channels, out_channels, rkernel_size, strides, rpadding, bias=bias
+            )
 
     def forward(self, x):
         res = self.residual(x)
@@ -214,15 +321,30 @@ class ResidualUnit(nn.Module):
 # monai/networks/nets/unet.py
 # ----------------------------------------------------------------------------
 
+
 class UNet(nn.Module):
-    def __init__(self, spatial_dims, in_channels, out_channels, channels: Sequence[int], strides: Sequence[int],
-                 kernel_size: IntOrSeq = 3, up_kernel_size: IntOrSeq = 3, num_res_units=0, act="PRELU",
-                 norm="INSTANCE", dropout=0.0, bias=True):
+    def __init__(
+        self,
+        spatial_dims,
+        in_channels,
+        out_channels,
+        channels: Sequence[int],
+        strides: Sequence[int],
+        kernel_size: IntOrSeq = 3,
+        up_kernel_size: IntOrSeq = 3,
+        num_res_units=0,
+        act="PRELU",
+        norm="INSTANCE",
+        dropout=0.0,
+        bias=True,
+    ):
         super().__init__()
         if len(channels) < 2:
             raise ValueError("the length of `channels` should be no less than 2.")
         if len(strides) < len(channels) - 1:
-            raise ValueError("the length of `strides` should equal to `len(channels) - 1`.")
+            raise ValueError(
+                "the length of `strides` should equal to `len(channels) - 1`."
+            )
         self.dimensions = spatial_dims
         self.in_channels = in_channels
         self.out_channels = out_channels
@@ -248,27 +370,67 @@ class UNet(nn.Module):
             up = self._get_up_layer(upc, outc, s, is_top)
             return nn.Sequential(down, SkipConnection(subblock), up)
 
-        self.model = _create_block(in_channels, out_channels, self.channels, self.strides, True)
+        self.model = _create_block(
+            in_channels, out_channels, self.channels, self.strides, True
+        )
 
     def _get_down_layer(self, in_channels, out_channels, strides, is_top):
         if self.num_res_units > 0:
-            return ResidualUnit(self.dimensions, in_channels, out_channels, strides=strides,
-                                kernel_size=self.kernel_size, subunits=self.num_res_units, act=self.act,
-                                norm=self.norm, dropout=self.dropout, bias=self.bias)
-        return Convolution(self.dimensions, in_channels, out_channels, strides=strides, kernel_size=self.kernel_size,
-                           act=self.act, norm=self.norm, dropout=self.dropout, bias=self.bias)
+            return ResidualUnit(
+                self.dimensions,
+                in_channels,
+                out_channels,
+                strides=strides,
+                kernel_size=self.kernel_size,
+                subunits=self.num_res_units,
+                act=self.act,
+                norm=self.norm,
+                dropout=self.dropout,
+                bias=self.bias,
+            )
+        return Convolution(
+            self.dimensions,
+            in_channels,
+            out_channels,
+            strides=strides,
+            kernel_size=self.kernel_size,
+            act=self.act,
+            norm=self.norm,
+            dropout=self.dropout,
+            bias=self.bias,
+        )
 
     def _get_bottom_layer(self, in_channels, out_channels):
         return self._get_down_layer(in_channels, out_channels, 1, False)
 
     def _get_up_layer(self, in_channels, out_channels, strides, is_top):
-        conv = Convolution(self.dimensions, in_channels, out_channels, strides=strides,
-                           kernel_size=self.up_kernel_size, act=self.act, norm=self.norm, dropout=self.dropout,
-                           bias=self.bias, conv_only=is_top and self.num_res_units == 0, is_transposed=True)
+        conv = Convolution(
+            self.dimensions,
+            in_channels,
+            out_channels,
+            strides=strides,
+            kernel_size=self.up_kernel_size,
+            act=self.act,
+            norm=self.norm,
+            dropout=self.dropout,
+            bias=self.bias,
+            conv_only=is_top and self.num_res_units == 0,
+            is_transposed=True,
+        )
         if self.num_res_units > 0:
-            ru = ResidualUnit(self.dimensions, out_channels, out_channels, strides=1, kernel_size=self.kernel_size,
-                              subunits=1, act=self.act, norm=self.norm, dropout=self.dropout, bias=self.bias,
-                              last_conv_only=is_top)
+            ru = ResidualUnit(
+                self.dimensions,
+                out_channels,
+                out_channels,
+                strides=1,
+                kernel_size=self.kernel_size,
+                subunits=1,
+                act=self.act,
+                norm=self.norm,
+                dropout=self.dropout,
+                bias=self.bias,
+                last_conv_only=is_top,
+            )
             conv = nn.Sequential(conv, ru)
         return conv
 
@@ -280,10 +442,13 @@ class UNet(nn.Module):
 # monai/networks/blocks/dynunet_block.py
 # ----------------------------------------------------------------------------
 
+
 def get_padding(kernel_size, stride):
     p = (np.atleast_1d(kernel_size) - np.atleast_1d(stride) + 1) / 2
     if np.min(p) < 0:
-        raise AssertionError("padding value should not be negative, please change the kernel size and/or stride.")
+        raise AssertionError(
+            "padding value should not be negative, please change the kernel size and/or stride."
+        )
     p = tuple(int(v) for v in p)
     return p if len(p) > 1 else p[0]
 
@@ -291,38 +456,101 @@ def get_padding(kernel_size, stride):
 def get_output_padding(kernel_size, stride, padding):
     p = 2 * np.atleast_1d(padding) + np.atleast_1d(stride) - np.atleast_1d(kernel_size)
     if np.min(p) < 0:
-        raise AssertionError("out_padding value should not be negative, please change the kernel size and/or stride.")
+        raise AssertionError(
+            "out_padding value should not be negative, please change the kernel size and/or stride."
+        )
     p = tuple(int(v) for v in p)
     return p if len(p) > 1 else p[0]
 
 
-def get_conv_layer(spatial_dims, in_channels, out_channels, kernel_size: IntOrSeq = 3, stride: IntOrSeq = 1,
-                   act="PRELU", norm="INSTANCE", dropout=None, bias=False, conv_only=True, is_transposed=False):
+def get_conv_layer(
+    spatial_dims,
+    in_channels,
+    out_channels,
+    kernel_size: IntOrSeq = 3,
+    stride: IntOrSeq = 1,
+    act="PRELU",
+    norm="INSTANCE",
+    dropout=None,
+    bias=False,
+    conv_only=True,
+    is_transposed=False,
+):
     padding = get_padding(kernel_size, stride)
-    output_padding = get_output_padding(kernel_size, stride, padding) if is_transposed else None
-    return Convolution(spatial_dims, in_channels, out_channels, strides=stride, kernel_size=kernel_size, act=act,
-                       norm=norm, dropout=dropout, bias=bias, conv_only=conv_only, is_transposed=is_transposed,
-                       padding=padding, output_padding=output_padding)
+    output_padding = (
+        get_output_padding(kernel_size, stride, padding) if is_transposed else None
+    )
+    return Convolution(
+        spatial_dims,
+        in_channels,
+        out_channels,
+        strides=stride,
+        kernel_size=kernel_size,
+        act=act,
+        norm=norm,
+        dropout=dropout,
+        bias=bias,
+        conv_only=conv_only,
+        is_transposed=is_transposed,
+        padding=padding,
+        output_padding=output_padding,
+    )
 
 
 LEAKY = ("leakyrelu", {"inplace": True, "negative_slope": 0.01})
 
 
 class UnetResBlock(nn.Module):
-    def __init__(self, spatial_dims, in_channels, out_channels, kernel_size, stride, norm_name, act_name=LEAKY,
-                 dropout=None):
+    def __init__(
+        self,
+        spatial_dims,
+        in_channels,
+        out_channels,
+        kernel_size,
+        stride,
+        norm_name,
+        act_name=LEAKY,
+        dropout=None,
+    ):
         super().__init__()
-        self.conv1 = get_conv_layer(spatial_dims, in_channels, out_channels, kernel_size=kernel_size, stride=stride,
-                                    dropout=dropout, conv_only=True)
-        self.conv2 = get_conv_layer(spatial_dims, out_channels, out_channels, kernel_size=kernel_size, stride=1,
-                                    dropout=dropout, conv_only=True)
+        self.conv1 = get_conv_layer(
+            spatial_dims,
+            in_channels,
+            out_channels,
+            kernel_size=kernel_size,
+            stride=stride,
+            dropout=dropout,
+            conv_only=True,
+        )
+        self.conv2 = get_conv_layer(
+            spatial_dims,
+            out_channels,
+            out_channels,
+            kernel_size=kernel_size,
+            stride=1,
+            dropout=dropout,
+            conv_only=True,
+        )
         # always created (present in ACE's checkpoints), applied only if self.downsample
-        self.conv3 = get_conv_layer(spatial_dims, in_channels, out_channels, kernel_size=1, stride=stride,
-                                    dropout=dropout, conv_only=True)
+        self.conv3 = get_conv_layer(
+            spatial_dims,
+            in_channels,
+            out_channels,
+            kernel_size=1,
+            stride=stride,
+            dropout=dropout,
+            conv_only=True,
+        )
         self.lrelu = get_act_layer(act_name)
-        self.norm1 = get_norm_layer(norm_name, spatial_dims=spatial_dims, channels=out_channels)
-        self.norm2 = get_norm_layer(norm_name, spatial_dims=spatial_dims, channels=out_channels)
-        self.norm3 = get_norm_layer(norm_name, spatial_dims=spatial_dims, channels=out_channels)
+        self.norm1 = get_norm_layer(
+            norm_name, spatial_dims=spatial_dims, channels=out_channels
+        )
+        self.norm2 = get_norm_layer(
+            norm_name, spatial_dims=spatial_dims, channels=out_channels
+        )
+        self.norm3 = get_norm_layer(
+            norm_name, spatial_dims=spatial_dims, channels=out_channels
+        )
         self.downsample = in_channels != out_channels
         if not np.all(np.atleast_1d(stride) == 1):
             self.downsample = True
@@ -343,16 +571,43 @@ class UnetResBlock(nn.Module):
 
 
 class UnetBasicBlock(nn.Module):
-    def __init__(self, spatial_dims, in_channels, out_channels, kernel_size, stride, norm_name, act_name=LEAKY,
-                 dropout=None):
+    def __init__(
+        self,
+        spatial_dims,
+        in_channels,
+        out_channels,
+        kernel_size,
+        stride,
+        norm_name,
+        act_name=LEAKY,
+        dropout=None,
+    ):
         super().__init__()
-        self.conv1 = get_conv_layer(spatial_dims, in_channels, out_channels, kernel_size=kernel_size, stride=stride,
-                                    dropout=dropout, conv_only=True)
-        self.conv2 = get_conv_layer(spatial_dims, out_channels, out_channels, kernel_size=kernel_size, stride=1,
-                                    dropout=dropout, conv_only=True)
+        self.conv1 = get_conv_layer(
+            spatial_dims,
+            in_channels,
+            out_channels,
+            kernel_size=kernel_size,
+            stride=stride,
+            dropout=dropout,
+            conv_only=True,
+        )
+        self.conv2 = get_conv_layer(
+            spatial_dims,
+            out_channels,
+            out_channels,
+            kernel_size=kernel_size,
+            stride=1,
+            dropout=dropout,
+            conv_only=True,
+        )
         self.lrelu = get_act_layer(act_name)
-        self.norm1 = get_norm_layer(norm_name, spatial_dims=spatial_dims, channels=out_channels)
-        self.norm2 = get_norm_layer(norm_name, spatial_dims=spatial_dims, channels=out_channels)
+        self.norm1 = get_norm_layer(
+            norm_name, spatial_dims=spatial_dims, channels=out_channels
+        )
+        self.norm2 = get_norm_layer(
+            norm_name, spatial_dims=spatial_dims, channels=out_channels
+        )
 
     def forward(self, inp):
         out = self.lrelu(self.norm1(self.conv1(inp)))
@@ -362,8 +617,16 @@ class UnetBasicBlock(nn.Module):
 class UnetOutBlock(nn.Module):
     def __init__(self, spatial_dims, in_channels, out_channels, dropout=None):
         super().__init__()
-        self.conv = get_conv_layer(spatial_dims, in_channels, out_channels, kernel_size=1, stride=1, dropout=dropout,
-                                   bias=True, conv_only=True)
+        self.conv = get_conv_layer(
+            spatial_dims,
+            in_channels,
+            out_channels,
+            kernel_size=1,
+            stride=1,
+            dropout=dropout,
+            bias=True,
+            conv_only=True,
+        )
 
     def forward(self, inp):
         return self.conv(inp)
@@ -373,15 +636,37 @@ class UnetOutBlock(nn.Module):
 # monai/networks/blocks/unetr_block.py
 # ----------------------------------------------------------------------------
 
+
 class UnetrUpBlock(nn.Module):
-    def __init__(self, spatial_dims, in_channels, out_channels, kernel_size, upsample_kernel_size, norm_name,
-                 res_block=False):
+    def __init__(
+        self,
+        spatial_dims,
+        in_channels,
+        out_channels,
+        kernel_size,
+        upsample_kernel_size,
+        norm_name,
+        res_block=False,
+    ):
         super().__init__()
-        self.transp_conv = get_conv_layer(spatial_dims, in_channels, out_channels, kernel_size=upsample_kernel_size,
-                                          stride=upsample_kernel_size, conv_only=True, is_transposed=True)
+        self.transp_conv = get_conv_layer(
+            spatial_dims,
+            in_channels,
+            out_channels,
+            kernel_size=upsample_kernel_size,
+            stride=upsample_kernel_size,
+            conv_only=True,
+            is_transposed=True,
+        )
         block = UnetResBlock if res_block else UnetBasicBlock
-        self.conv_block = block(spatial_dims, out_channels + out_channels, out_channels, kernel_size=kernel_size,
-                                stride=1, norm_name=norm_name)
+        self.conv_block = block(
+            spatial_dims,
+            out_channels + out_channels,
+            out_channels,
+            kernel_size=kernel_size,
+            stride=1,
+            norm_name=norm_name,
+        )
 
     def forward(self, inp, skip):
         out = self.transp_conv(inp)
@@ -390,22 +675,54 @@ class UnetrUpBlock(nn.Module):
 
 
 class UnetrPrUpBlock(nn.Module):
-    def __init__(self, spatial_dims, in_channels, out_channels, num_layer, kernel_size, stride, upsample_kernel_size,
-                 norm_name, conv_block=False, res_block=False):
+    def __init__(
+        self,
+        spatial_dims,
+        in_channels,
+        out_channels,
+        num_layer,
+        kernel_size,
+        stride,
+        upsample_kernel_size,
+        norm_name,
+        conv_block=False,
+        res_block=False,
+    ):
         super().__init__()
-        up = dict(kernel_size=upsample_kernel_size, stride=upsample_kernel_size, conv_only=True, is_transposed=True)
-        self.transp_conv_init = get_conv_layer(spatial_dims, in_channels, out_channels, **up)
+        up = dict(
+            kernel_size=upsample_kernel_size,
+            stride=upsample_kernel_size,
+            conv_only=True,
+            is_transposed=True,
+        )
+        self.transp_conv_init = get_conv_layer(
+            spatial_dims, in_channels, out_channels, **up
+        )
         if conv_block:
             block = UnetResBlock if res_block else UnetBasicBlock
-            self.blocks = nn.ModuleList([
-                nn.Sequential(
-                    get_conv_layer(spatial_dims, out_channels, out_channels, **up),
-                    block(spatial_dims=spatial_dims, in_channels=out_channels, out_channels=out_channels,
-                          kernel_size=kernel_size, stride=stride, norm_name=norm_name))
-                for _ in range(num_layer)])
+            self.blocks = nn.ModuleList(
+                [
+                    nn.Sequential(
+                        get_conv_layer(spatial_dims, out_channels, out_channels, **up),
+                        block(
+                            spatial_dims=spatial_dims,
+                            in_channels=out_channels,
+                            out_channels=out_channels,
+                            kernel_size=kernel_size,
+                            stride=stride,
+                            norm_name=norm_name,
+                        ),
+                    )
+                    for _ in range(num_layer)
+                ]
+            )
         else:
-            self.blocks = nn.ModuleList([get_conv_layer(spatial_dims, out_channels, out_channels, **up)
-                                         for _ in range(num_layer)])
+            self.blocks = nn.ModuleList(
+                [
+                    get_conv_layer(spatial_dims, out_channels, out_channels, **up)
+                    for _ in range(num_layer)
+                ]
+            )
 
     def forward(self, x):
         x = self.transp_conv_init(x)
@@ -415,11 +732,26 @@ class UnetrPrUpBlock(nn.Module):
 
 
 class UnetrBasicBlock(nn.Module):
-    def __init__(self, spatial_dims, in_channels, out_channels, kernel_size, stride, norm_name, res_block=False):
+    def __init__(
+        self,
+        spatial_dims,
+        in_channels,
+        out_channels,
+        kernel_size,
+        stride,
+        norm_name,
+        res_block=False,
+    ):
         super().__init__()
         block = UnetResBlock if res_block else UnetBasicBlock
-        self.layer = block(spatial_dims=spatial_dims, in_channels=in_channels, out_channels=out_channels,
-                           kernel_size=kernel_size, stride=stride, norm_name=norm_name)
+        self.layer = block(
+            spatial_dims=spatial_dims,
+            in_channels=in_channels,
+            out_channels=out_channels,
+            kernel_size=kernel_size,
+            stride=stride,
+            norm_name=norm_name,
+        )
 
     def forward(self, inp):
         return self.layer(inp)
@@ -429,11 +761,21 @@ class UnetrBasicBlock(nn.Module):
 # monai/networks/blocks/{patchembedding,mlp,selfattention,transformerblock}.py, nets/vit.py
 # ----------------------------------------------------------------------------
 
+
 class PatchEmbeddingBlock(nn.Module):
     """Conv patch embedding ('conv' mode) + learned position embeddings + dropout."""
 
-    def __init__(self, in_channels, img_size, patch_size, hidden_size, num_heads, pos_embed="conv",
-                 dropout_rate=0.0, spatial_dims=3):
+    def __init__(
+        self,
+        in_channels,
+        img_size,
+        patch_size,
+        hidden_size,
+        num_heads,
+        pos_embed="conv",
+        dropout_rate=0.0,
+        spatial_dims=3,
+    ):
         super().__init__()
         if pos_embed != "conv":
             raise NotImplementedError("ACE uses pos_embed='conv'")
@@ -447,8 +789,12 @@ class PatchEmbeddingBlock(nn.Module):
         self.pos_embed = pos_embed
         self.n_patches = int(np.prod([i // p for i, p in zip(img_size, patch_size)]))
         self.patch_dim = in_channels * int(np.prod(patch_size))
-        self.patch_embeddings = nn.Conv3d(in_channels, hidden_size, kernel_size=patch_size, stride=patch_size)
-        self.position_embeddings = nn.Parameter(torch.zeros(1, self.n_patches, hidden_size))
+        self.patch_embeddings = nn.Conv3d(
+            in_channels, hidden_size, kernel_size=patch_size, stride=patch_size
+        )
+        self.position_embeddings = nn.Parameter(
+            torch.zeros(1, self.n_patches, hidden_size)
+        )
         self.dropout = nn.Dropout(dropout_rate)
 
     def forward(self, x):
@@ -482,12 +828,16 @@ class SABlock(nn.Module):
         self.drop_output = nn.Dropout(dropout_rate)
         self.drop_weights = nn.Dropout(dropout_rate)
         self.head_dim = hidden_size // num_heads
-        self.scale = self.head_dim ** -0.5
+        self.scale = self.head_dim**-0.5
 
     def forward(self, x):
         b, n, _ = x.shape
         # einops: "b h (qkv l d) -> qkv b l h d" with qkv=3, l=num_heads (h = tokens here)
-        q, k, v = self.qkv(x).reshape(b, n, 3, self.num_heads, self.head_dim).permute(2, 0, 3, 1, 4)
+        q, k, v = (
+            self.qkv(x)
+            .reshape(b, n, 3, self.num_heads, self.head_dim)
+            .permute(2, 0, 3, 1, 4)
+        )
         att_mat = (torch.einsum("blxd,blyd->blxy", q, k) * self.scale).softmax(dim=-1)
         att_mat = self.drop_weights(att_mat)
         x = torch.einsum("bhxy,bhyd->bhxd", att_mat, v)
@@ -512,14 +862,37 @@ class TransformerBlock(nn.Module):
 class ViT(nn.Module):
     """Segmentation backbone (classification=False): returns (normed tokens, per-block hidden states)."""
 
-    def __init__(self, in_channels, img_size, patch_size, hidden_size=768, mlp_dim=3072, num_layers=12,
-                 num_heads=12, pos_embed="conv", dropout_rate=0.0, spatial_dims=3):
+    def __init__(
+        self,
+        in_channels,
+        img_size,
+        patch_size,
+        hidden_size=768,
+        mlp_dim=3072,
+        num_layers=12,
+        num_heads=12,
+        pos_embed="conv",
+        dropout_rate=0.0,
+        spatial_dims=3,
+    ):
         super().__init__()
         self.classification = False
-        self.patch_embedding = PatchEmbeddingBlock(in_channels, img_size, patch_size, hidden_size, num_heads,
-                                                   pos_embed, dropout_rate, spatial_dims)
-        self.blocks = nn.ModuleList([TransformerBlock(hidden_size, mlp_dim, num_heads, dropout_rate)
-                                     for _ in range(num_layers)])
+        self.patch_embedding = PatchEmbeddingBlock(
+            in_channels,
+            img_size,
+            patch_size,
+            hidden_size,
+            num_heads,
+            pos_embed,
+            dropout_rate,
+            spatial_dims,
+        )
+        self.blocks = nn.ModuleList(
+            [
+                TransformerBlock(hidden_size, mlp_dim, num_heads, dropout_rate)
+                for _ in range(num_layers)
+            ]
+        )
         self.norm = nn.LayerNorm(hidden_size)
 
     def forward(self, x):
@@ -539,10 +912,24 @@ def _rep(v, n):
 # monai/networks/nets/unetr.py
 # ----------------------------------------------------------------------------
 
+
 class UNETR(nn.Module):
-    def __init__(self, in_channels, out_channels, img_size, feature_size=16, hidden_size=768, mlp_dim=3072,
-                 num_heads=12, pos_embed="conv", norm_name="instance", conv_block=True, res_block=True,
-                 dropout_rate=0.0, spatial_dims=3):
+    def __init__(
+        self,
+        in_channels,
+        out_channels,
+        img_size,
+        feature_size=16,
+        hidden_size=768,
+        mlp_dim=3072,
+        num_heads=12,
+        pos_embed="conv",
+        norm_name="instance",
+        conv_block=True,
+        res_block=True,
+        dropout_rate=0.0,
+        spatial_dims=3,
+    ):
         super().__init__()
         if not (0 <= dropout_rate <= 1):
             raise ValueError("dropout_rate should be between 0 and 1.")
@@ -554,17 +941,51 @@ class UNETR(nn.Module):
         self.feat_size = tuple(i // p for i, p in zip(img_size, self.patch_size))
         self.hidden_size = hidden_size
         self.classification = False
-        self.vit = ViT(in_channels, img_size, self.patch_size, hidden_size, mlp_dim, self.num_layers, num_heads,
-                       pos_embed, dropout_rate, spatial_dims)
+        self.vit = ViT(
+            in_channels,
+            img_size,
+            self.patch_size,
+            hidden_size,
+            mlp_dim,
+            self.num_layers,
+            num_heads,
+            pos_embed,
+            dropout_rate,
+            spatial_dims,
+        )
         d = spatial_dims
-        self.encoder1 = UnetrBasicBlock(d, in_channels, feature_size, kernel_size=3, stride=1, norm_name=norm_name,
-                                        res_block=res_block)
-        pr = dict(kernel_size=3, stride=1, upsample_kernel_size=2, norm_name=norm_name, conv_block=conv_block,
-                  res_block=res_block)
-        self.encoder2 = UnetrPrUpBlock(d, hidden_size, feature_size * 2, num_layer=2, **pr)
-        self.encoder3 = UnetrPrUpBlock(d, hidden_size, feature_size * 4, num_layer=1, **pr)
-        self.encoder4 = UnetrPrUpBlock(d, hidden_size, feature_size * 8, num_layer=0, **pr)
-        upk = dict(kernel_size=3, upsample_kernel_size=2, norm_name=norm_name, res_block=res_block)
+        self.encoder1 = UnetrBasicBlock(
+            d,
+            in_channels,
+            feature_size,
+            kernel_size=3,
+            stride=1,
+            norm_name=norm_name,
+            res_block=res_block,
+        )
+        pr = dict(
+            kernel_size=3,
+            stride=1,
+            upsample_kernel_size=2,
+            norm_name=norm_name,
+            conv_block=conv_block,
+            res_block=res_block,
+        )
+        self.encoder2 = UnetrPrUpBlock(
+            d, hidden_size, feature_size * 2, num_layer=2, **pr
+        )
+        self.encoder3 = UnetrPrUpBlock(
+            d, hidden_size, feature_size * 4, num_layer=1, **pr
+        )
+        self.encoder4 = UnetrPrUpBlock(
+            d, hidden_size, feature_size * 8, num_layer=0, **pr
+        )
+        upk = dict(
+            kernel_size=3,
+            upsample_kernel_size=2,
+            norm_name=norm_name,
+            res_block=res_block,
+        )
         self.decoder5 = UnetrUpBlock(d, hidden_size, feature_size * 8, **upk)
         self.decoder4 = UnetrUpBlock(d, feature_size * 8, feature_size * 4, **upk)
         self.decoder3 = UnetrUpBlock(d, feature_size * 4, feature_size * 2, **upk)
@@ -579,9 +1000,15 @@ class UNETR(nn.Module):
     def forward(self, x_in):
         x, hidden_states_out = self.vit(x_in)
         enc1 = self.encoder1(x_in)
-        enc2 = self.encoder2(self.proj_feat(hidden_states_out[3], self.hidden_size, self.feat_size))
-        enc3 = self.encoder3(self.proj_feat(hidden_states_out[6], self.hidden_size, self.feat_size))
-        enc4 = self.encoder4(self.proj_feat(hidden_states_out[9], self.hidden_size, self.feat_size))
+        enc2 = self.encoder2(
+            self.proj_feat(hidden_states_out[3], self.hidden_size, self.feat_size)
+        )
+        enc3 = self.encoder3(
+            self.proj_feat(hidden_states_out[6], self.hidden_size, self.feat_size)
+        )
+        enc4 = self.encoder4(
+            self.proj_feat(hidden_states_out[9], self.hidden_size, self.feat_size)
+        )
         dec4 = self.proj_feat(x, self.hidden_size, self.feat_size)
         dec3 = self.decoder5(dec4, enc4)
         dec2 = self.decoder4(dec3, enc3)
@@ -593,6 +1020,7 @@ class UNETR(nn.Module):
 # ----------------------------------------------------------------------------
 # ACE builders
 # ----------------------------------------------------------------------------
+
 
 def build_ace(name):
     """ACE's 'unet' or 'unetr' with ACE's settings (untrained)."""
@@ -609,7 +1037,11 @@ def load_ace_state(path, map_location="cpu"):
         sd = torch.load(str(path), map_location=map_location, weights_only=True)
     except TypeError:  # torch < 1.13 has no weights_only
         sd = torch.load(str(path), map_location=map_location)
-    if isinstance(sd, dict) and "state_dict" in sd and isinstance(sd["state_dict"], dict):
+    if (
+        isinstance(sd, dict)
+        and "state_dict" in sd
+        and isinstance(sd["state_dict"], dict)
+    ):
         sd = sd["state_dict"]
     return sd
 

@@ -232,7 +232,9 @@ def main():
             f"reader {reader}",
             flush=True,
         )
-        spec = dict(opener=READERS[reader], path=path, level=level, factors=factors, **kw)
+        spec = dict(
+            opener=READERS[reader], path=path, level=level, factors=factors, **kw
+        )
         config = TilingConfig(
             tile=TILE,
             stride=TILE,  # ACE's ensemble convention: no overlap

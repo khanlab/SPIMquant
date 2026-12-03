@@ -122,7 +122,9 @@ def per_cell_voxels(p_zyx, centres_zyx):
 def block_peaks(heat_zyx, p_zyx, brain_zyx, inner, readout, vox_zyx):
     """Nuclei of one block: peaks of the heatmap in the block's core and inside
     the analysis mask, with heat, p_ace and nvoxels (block-local z, y, x)."""
-    zyx = peaks(heat_zyx, readout["thr"], readout["radius_um"], readout["plateau"], vox_zyx)
+    zyx = peaks(
+        heat_zyx, readout["thr"], readout["radius_um"], readout["plateau"], vox_zyx
+    )
     lo = np.array([s.start for s in inner]) - 0.5
     hi = np.array([s.stop for s in inner]) - 0.5
     if len(zyx):
@@ -236,7 +238,11 @@ def main():
         def on_records(item, rec):
             _, outer, _ = item
             start = np.array([s.start for s in outer], dtype=np.float64)
-            xyz = to_physical(rec["zyx"] + start, affine) if len(rec["zyx"]) else np.zeros((0, 3))
+            xyz = (
+                to_physical(rec["zyx"] + start, affine)
+                if len(rec["zyx"])
+                else np.zeros((0, 3))
+            )
             table = pa.table(
                 {
                     f"{pos}_x": xyz[:, 0],
