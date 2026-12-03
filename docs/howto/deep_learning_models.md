@@ -27,11 +27,18 @@ An adapter subclasses `tiled_inference.ModelAdapter`:
 | `tile_dtype` | no (float32) | dtype of `predict_tiles`' output.  It's kept as-is under `merge_mode="max"`; the averaging modes always merge in float32. |
 | `finalize(merged)` | no (float32 as-is) | Turn the merged `(n_out, z, y, x)` dask array into what gets stored, e.g. threshold to a mask or divide vote counts by the fold count. |
 | `describe()` | no | One line for the run log. |
+| `prepare_block(vol, inner)` | no (identity) | Block-level preprocessing before tiling: `vol` is the halo-grown block (float32 raw intensities, CPU), `inner` its core.  For models trained on statistics of a whole block rather than a tile (e.g. `acenuc`: the core's 0.05 / 99.95 percentiles). |
+| `finish_block(merged, vol, brain, inner)` | no (`merged`, no records) | Block-level postprocessing after merging: return `(stored, records)`.  `records` (e.g. detected points) go to `run_inference(..., on_records=...)` with the block's slices; `daepeaks` finds its peaks here. |
+| `store_dtype` | no | dtype of the staged block output when `finish_block` returns something other than the merged dtype (e.g. uint8). |
+
+`TilingConfig(halo_voxels=...)` sets the halo read around each block independently of the tile overlap (default `tile - stride`), and `spec["opener"]` names the `zarrnii_compat` function that opens the image (default `open_inference_array`; `open_zarrnii_downsampled` for a fixed grid reached by integer block averaging).
 
 The two adapters already in the repository are worked examples:
 
 - **`VesselFM`** in `vesselfm.py` is a single network.  It rescales each tile's 1st–99th percentile, outputs a sigmoid probability, and thresholds it after merging into a 0/100 mask.
 - **`LanternEnsemble`** in `lantern_plaques.py` is a multi-fold ensemble with any number of folds, one shared encoder pass per batch, and per-tile conditioning statistics.  Its `predict_tiles` returns uint8 vote counts and `finalize` divides by the number of folds.
+- **`AceNuc`** in `acenuc.py` normalises per block (`prepare_block`), runs two models with different window sizes inside each tile, and stores uint8 probabilities on a fixed grid (`opener`, `halo_voxels`).
+- **`DaePeaks`** in `daepeaks.py` runs on another model's saved output and returns detected points per block (`finish_block`, `on_records`) instead of a stored image.
 
 ## Step by step
 
