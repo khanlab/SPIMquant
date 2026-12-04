@@ -135,7 +135,8 @@ def run_scenario(sc, workdir):
         subprocess.run(["cp", "-r", str(bids), str(ds)], check=True)
         subprocess.run(["bash", "-c", prep], cwd=ds, check=True)
         bids = ds
-    argv = [str(bids), str(out), sc.get("level", "participant"), *sc.get("args", [])]
+    args = [str(a).replace("{bids}", str(bids)) for a in sc.get("args", [])]
+    argv = [str(bids), str(out), sc.get("level", "participant"), *args]
     proc = subprocess.run(
         [sys.executable, __file__, "--worker", str(out_json), *argv],
         capture_output=True,
