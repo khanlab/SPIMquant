@@ -299,7 +299,7 @@ brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else
   - An exclusion given on the command line always wins.
   - `STAIN=none` clears that stain's list.
 - **Margins.** Included regions are grown by 100 µm (`inference_region_margin_um`) so registration error does not clip objects at their edge. Excluded regions use the exact atlas boundary. Each object is still assigned to its region by the registered atlas, so per-region counts stay correct at boundaries.
-- **Reporting.** Regions with less than `acenuc_min_coverage` (0.5) of their volume inside the mask are **NA, not 0**, in that stain's region tables. A `coverage` column gives the analysed fraction. The mask and a JSON file of the resolved labels are in `micr/` (`stain-<STAIN>_desc-inferenceroi_mask`).
+- **Reporting.** That stain's region tables get a `coverage` column: the fraction of each region inside the mask (`STAIN+coverage` in `mergedsegstats.tsv`). Values are as measured, so a region outside the mask reads 0 there, with coverage 0. The group statistics leave that stain's metrics out of regions with less than `--aux_min_coverage` (0.5) coverage, the same threshold as for the field of view of additional scans. The mask and a JSON file of the resolved labels are in `micr/` (`stain-<STAIN>_desc-inferenceroi_mask`).
 
 ```bash
 # NeuN nuclei in the isocortex only

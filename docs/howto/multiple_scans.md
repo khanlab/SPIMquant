@@ -116,5 +116,7 @@ The additional scans have the merged tables (`allsubjects.tsv`, with the coverag
 column), and with `--group-stats-pairwise`, the group statistics, their heatmaps and
 template-space maps. In their statistics, a region's metrics are only used for
 scans that cover at least `--aux_min_coverage` (default 0.5) of it, so the number
-of scans in the statistics can differ between regions. The template-space count maps and the
+of scans in the statistics can differ between regions. The same threshold applies to a
+stain whose model ran only in some regions (`--inference_regions`), through its own
+`STAIN+coverage` column and for that stain's metrics only. The template-space count maps and the
 regionprops tables of the group level are for the reference scans only.
