@@ -67,7 +67,7 @@ releases stored in MIND. So:
 | Coordinates | Every image and coordinate column states its coordinate system; view copies, NIfTI files and table coordinates of the same space agree. See [Coordinate systems](#coordinate-systems). |
 | Sample and acquisition metadata | Antibodies, fluorophores, channel optics, microscope and sample preparation, in each scan's BIDS sidecar. See [Sample and acquisition metadata](#sample-and-acquisition-metadata). |
 | Stain / channel | The stain name as in the BIDS `stain-` entity (e.g. `Abeta`, `Iba1`, `CD31`). Tables use the generic column name `channel` so SPIM and MRI rows share a schema; for SPIM rows `channel` is the stain. |
-| Segmentation method | Two columns in every table: `seg_method` (mask method, e.g. `lantern`, `otsu+k3i2`) and `object_method` (`components`, `watershed`). Per-stain files such as masks carry them in the file name (`desc-`, `obj-`); results and release files carry neither. See [Segmentation methods per stain](#segmentation-methods-per-stain). |
+| Segmentation method | Two columns in every table: `seg_method` (mask method, e.g. `lantern`, `otsu+k3i2`) and `object_method` (`components`, `watershed`, `daepeaks`). Per-stain files such as masks carry them in the file name (`desc-`, `obj-`); results and release files carry neither. See [Segmentation methods per stain](#segmentation-methods-per-stain). |
 | Tables | Parquet (zstd compression) for everything the explorer reads. TSV is kept only where SPIMquant already writes it for users. Every table has a JSON sidecar describing its columns (see `create_json_sidecar.py`). |
 | Missing values | Null, never `n/a` or `0`. A region with no detected objects has `count = 0`; a region outside the field of view has null metrics. |
 | Versioning | `schema_version` is semver. A major bump means a release reader for the old version cannot read the new one (renamed or removed column, changed units). Adding optional columns or metrics is a minor bump. |
@@ -196,14 +196,14 @@ the primaries. Stains can use different methods and still be compared.
 --seg_method SPEC [SPEC ...]
     STAIN=METHOD[,METHOD...]   per stain; the first is primary, the rest are comparisons
     METHOD                      every stain not named
-    METHOD: th<v> | otsu+k<k>i<i> | gmm+n<n>k<k> | dog+s<s>r<r>k<k> | lantern
+    METHOD: th<v> | otsu+k<k>i<i> | gmm+n<n>k<k> | dog+s<s>r<r>k<k> | lantern | acenuc
     built-in defaults: Abeta=lantern (also abeta, BetaAmyloid) when a GPU is available,
                        else gmm+n3k1; every other stain gmm+n3k1
 
 --object_method SPEC [SPEC ...]
     STAIN=OBJ[,OBJ...] | OBJ   same rules as --seg_method
-    OBJ: watershed | components | none
-    built-in default: components for every stain
+    OBJ: watershed | components | daepeaks | none
+    built-in default: components for every stain; daepeaks for an acenuc mask
 
 --gpu auto|yes|no                 auto: torch built with CUDA (the gpu pixi env)
 
@@ -215,7 +215,8 @@ the primaries. Stains can use different methods and still be compared.
   plan is printed at start-up and recorded in the provenance sidecar.
 - **Object methods:** `components` is connected components (touching objects merge);
   `watershed` is a seeded watershed of the mask, seeded at peaks of the smoothed
-  bias-corrected image (today's `+inst`); `none` skips every object-level output for
+  bias-corrected image (today's `+inst`); `daepeaks` takes the peaks of a centre DAE
+  run on the probability map of `acenuc` (nuclei; only with `acenuc`); `none` skips every object-level output for
   that stain (counts, density, instance rows, colocalization, distances), leaving field
   fraction and volume.
 - **GPU methods** (`lantern`, future models) have a CPU fallback in the config
@@ -412,7 +413,7 @@ label table.
 | `<stain>_dist` | mm | Mean centroid distance to the nearest object of `<stain>` | instance table (mean) |
 | `<stain>_edgedist` | mm | Mean approximate distance to the surface of the nearest object of `<stain>` | instance table (mean) |
 | `objvolume` | mm³ | Mean object volume (the objects' `volume`, renamed per region) | instance table (mean) |
-| `mean_intensity`, `max_intensity`, `peak_intensity`, `elongation` | a.u. / ratio | Mean over the region's objects (`watershed` only) | instance table (mean) |
+| `<object_method>_<column>` | as in the instance table | Mean over the region's objects of a method's own columns (e.g. `watershed_elongation`, `daepeaks_p_ace`); only for stains using that method | instance table (mean) |
 | `coverage` | fraction | Fraction of the region (as labelled in the reference scan) inside the field of view; additional scans only | `coveragestats` |
 | `overlapratio`, `distance` | ratio / mm | Colocalization metrics (`channel = coloc`) | `colocsegstats` |
 
@@ -436,19 +437,20 @@ renames `stain` to `channel`.
 | `scan_role` | string | `reference` or `additional` (see [Scans](#scans)) |
 | `channel` | string | Stain (SPIMquant's `stain` column) |
 | `seg_method` | string | Mask method |
-| `object_method` | string | `components` or `watershed` |
+| `object_method` | string | `components`, `watershed` or `daepeaks` |
 | `instance_id` | int64 | Unique within (`participant_id`, `session_id`, `acq`, `channel`); stable within a release |
 | `label` | int32 | ABAv3 `seg-all` index of the region containing the centroid (0 = outside the brain) |
 | `template_x`, `template_y`, `template_z` | float64, mm | Centroid in ABAv3 space |
 | `pos_x`, `pos_y`, `pos_z` | float64, mm | Centroid in subject physical space |
-| `nvoxels` | float64 | Object size in voxels at `segmentation_level` |
-| `volume` | float64, mm³ | `nvoxels` × voxel volume, so sizes compare across scans |
+| `nvoxels` | float64 | Object size in voxels of the grid the object method ran on (`segmentation_level`; the models' grid for `daepeaks`). Not comparable across methods |
+| `volume` | float64, mm³ | `nvoxels` × that grid's voxel volume, so sizes compare across scans and methods |
 | `<stain>_dist` | float64, mm | One per stain with objects: centroid distance to the nearest object of that stain (nearest other object for its own stain) |
 | `<stain>_edgedist` | float64, mm | One per stain with objects: `<stain>_dist` minus the nearest object's equivalent-sphere radius, clipped at 0 |
 | `<stain>_sdt` | float64, mm | Vessel stain only: signed distance to the vessel wall, negative inside |
-| `seed_x`, `seed_y`, `seed_z` | float64, mm, nullable | Seed position (`watershed` only) |
-| `mean_intensity`, `max_intensity`, `peak_intensity` | float64, nullable | Intensities of the bias-corrected image (`watershed` only) |
-| `elongation` | float64, nullable | 1 for a sphere (`watershed` only) |
+| `watershed_seed_x`, `watershed_seed_y`, `watershed_seed_z` | float64, mm, nullable | Seed position (`watershed` only) |
+| `watershed_mean_intensity`, `watershed_max_intensity`, `watershed_peak_intensity` | float64, nullable | Intensities of the bias-corrected image (`watershed` only) |
+| `watershed_elongation` | float64, nullable | 1 for a sphere (`watershed` only) |
+| `daepeaks_heat`, `daepeaks_p_ace` | float64, 0–1, nullable | Centre-DAE heatmap and ACE probability at the nucleus peak (`daepeaks` only) |
 
 - The `label` is looked up in subject space, from the subject-space `seg-all` labels and
   `pos_*`, the same way `map_atlas_to_regionprops.py` labels objects for the regional
@@ -456,6 +458,15 @@ renames `stain` to `channel`.
 - Rows are sorted by `channel`, `label`. Row groups hold at most 1,000,000
   rows, so Parquet statistics let DuckDB-WASM skip row groups when filtering by stain or
   region.
+- **Object table contract.** Every object method writes the per-stain table
+  `<ent>_stain-<stain>_obj-<object_method>_desc-<seg_method>_regionprops.parquet` with
+  the same core columns, in this order: `pos_x`, `pos_y`, `pos_z`, `nvoxels`, `volume`,
+  `stain`, `seg_method`, `object_method`. A method's own columns follow, prefixed
+  `<object_method>_` and declared in SPIMquant's `object_table.py` (CI checks every
+  object method against it). Its `regionprops.json` sidecar describes the columns and
+  records `ObjectMethod`, `SegMethod`, `Parameters`, `GridVoxelSizeUmXYZ`,
+  `ObjectCount` and `ObjectTableSchemaVersion`. A new object method adds rows and
+  nullable prefixed columns only: a minor schema bump.
 - Distance column names use the stain names of the subject, so they differ between
   datasets; the sidecar lists them (`"DistanceStains"`, `"VesselStain"`).
 
@@ -811,6 +822,10 @@ checks on upload, for SPIM and MRI derivatives alike.
   replaces `vesseldist` (mm).
 - Objects carry `stain`, `seg_method`, `object_method` and `volume` (mm³); per region,
   `objvolume`.
+- Every object method writes the same core columns, its own columns prefixed with its
+  name, and a `regionprops.json` sidecar with its parameters (`object_table.py`;
+  replaces watershed's `instances.json`). The per-stain object tables are kept for
+  every method.
 - Column descriptions give `pos_*`, distances and colocalization radii in mm;
   `outputs.md` describes `regionpropstats.tsv` as one row per object.
 
