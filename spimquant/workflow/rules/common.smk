@@ -298,6 +298,30 @@ def per_attempt(base):
     return resource
 
 
+def tabular_mem_mb(base_mb, mb_per_file, mem_per_input_mb):
+    """mem_mb for a rule that loads many tables at once (e.g. concatenating
+    subjects): base_mb + mb_per_file per input file (i.e. per subject) +
+    mem_per_input_mb per MB of input, times the attempt, up to config max_mem_mb."""
+
+    def mem_mb(wildcards, input, attempt):
+        return _cap_mem_mb(
+            (base_mb + mb_per_file * len(input) + mem_per_input_mb * input.size_mb)
+            * attempt
+        )
+
+    return mem_mb
+
+
+def tabular_runtime(base_min, min_per_gb):
+    """runtime (minutes) for a rule whose run time grows with the size of its
+    tabular input; base_min + min_per_gb per GB of input, times the attempt."""
+
+    def runtime(wildcards, input, attempt):
+        return int((base_min + min_per_gb * input.size_mb / 1000) * attempt)
+
+    return runtime
+
+
 def get_spim_json_path(spim_path):
     spim_path = str(spim_path)
     if spim_path.endswith(".ozx"):
