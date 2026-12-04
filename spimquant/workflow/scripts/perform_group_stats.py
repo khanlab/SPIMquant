@@ -69,7 +69,7 @@ def _setup_logging(log_path):
     return logger
 
 
-def apply_group_stats_filter(df, where_expr, log):
+def apply_group_stats_filter(df, where_expr, log=None):
     """Apply a pandas query expression to filter rows from a participants DataFrame.
 
     Parameters
@@ -79,7 +79,9 @@ def apply_group_stats_filter(df, where_expr, log):
     where_expr : str or None
         Pandas query expression string (e.g. ``"treatment in ['pbs','lecanemab']"``).
         Pass ``None`` or an empty string to skip filtering and return *df* unchanged.
-    log : logging.Logger
+    log : logging.Logger, optional
+        Logger for the row counts; defaults to the ``perform_group_stats``
+        logger (so the function can be called without the rule's log setup).
 
     Returns
     -------
@@ -94,6 +96,8 @@ def apply_group_stats_filter(df, where_expr, log):
     """
     if not where_expr:
         return df
+    if log is None:
+        log = logging.getLogger("perform_group_stats")
 
     n_before = len(df)
     try:
@@ -420,6 +424,13 @@ def perform_model_based_contrast(
     pd.DataFrame
         One row per region with columns for each metric's statistics.
     """
+    # label 0 is everything outside the atlas (named Unknown_Label_0 in the
+    # tables): not a region to compare groups in, and painting its statistics
+    # would fill the background of the maps
+    n_outside = int((data["index"] == 0).sum())
+    if n_outside:
+        log.info("Leaving out label 0 (outside the atlas): %d rows.", n_outside)
+        data = data[data["index"] != 0]
     regions = data[["index", "name"]].drop_duplicates()
     log.info(
         "Computing contrasts for %d regions and %d metrics.",

@@ -1,11 +1,22 @@
 ---
 name: Lint and test workflow
+# Runs on pull requests that are ready for review (not drafts), on main, and
+# by hand. A new push to a PR cancels the run of the previous one.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
+    branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
+    # the other jobs need this one, so a draft PR runs nothing
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
 
     steps:
@@ -29,6 +40,75 @@ jobs:
 
       - name: snakefmt
         run: snakefmt spimquant --check
+
+  docs:
+    runs-on: ubuntu-latest
+    needs: ["quality"]
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Pixi environment
+        uses: prefix-dev/setup-pixi@v0.10.2
+        with:
+          environments: >-
+            default
+            docs
+
+      # docs/generated/ (rule graphs, output listings) must match the workflow
+      - name: Generated docs data is up to date
+        run: |
+          pixi run docs-introspect
+          git diff --exit-code docs/generated/ || {
+            echo "::error::docs/generated/ is out of date: run 'pixi run docs-introspect' and commit it"
+            exit 1
+          }
+
+      # every output suffix, folder, template and analysis level is described
+      - name: Docs descriptions are complete
+        run: pixi run -e docs docs-check
+
+      - name: Build docs (strict)
+        run: NO_MKDOCS_2_WARNING=1 pixi run -e docs docs-build
+
+  # unit tests (tests/) with coverage: ~6 min, about 5 of them in one slow test
+  pytest:
+    runs-on: ubuntu-latest
+    needs: ["quality"]
+    timeout-minutes: 30
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Pixi environment
+        uses: prefix-dev/setup-pixi@v0.10.2
+        with:
+          environments: test
+
+      - name: Unit tests with coverage
+        run: pixi run -e test test-cov --junitxml=pytest.xml
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          {
+            echo "### Unit test coverage: $(pixi run -e test coverage report --format=total)%"
+            echo
+            echo "<details><summary>Per file</summary>"
+            echo
+            pixi run -e test coverage report --format=markdown --sort=cover
+            echo
+            echo "</details>"
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            pytest.xml
+            coverage.xml
 
   test:
     runs-on: ubuntu-latest
@@ -78,6 +158,10 @@ jobs:
           printf 'templates:\n  vachtchatyopro:\n    xfms:\n      ABAv3:\n        from: %s/from.nii.gz\n        to: %s/to.nii.gz\n' $RUNNER_TEMP $RUNNER_TEMP > $RUNNER_TEMP/via.yml
           ./spimquant/run.py $GITHUB_WORKSPACE/tests/bids_ds test_out participant -np --via-template vachtchatyopro --configfile $RUNNER_TEMP/via.yml
           ./spimquant/run.py $GITHUB_WORKSPACE/tests/bids_ds test_out participant -np --executor slurm -j 1 --via-template vachtchatyopro --configfile $RUNNER_TEMP/via.yml
+
+      - name: Dry-run Test with stain synonyms
+        run: |
+          ./spimquant/run.py $GITHUB_WORKSPACE/tests/bids_ds test_out participant -np --stain-synonyms YoPro=PI
 
       - name: Dry-run Test with fibre orientation analysis
         run: |

@@ -47,7 +47,8 @@ To add subjects to a dataset without rebuilding, run with
 reuse them, and the rest are registered with `--registration_method` (its
 multichannel variant for a multi-stain template) to the cohort template in that
 dataset, instead of a new one being built, so that every subject goes through
-the same cohort template. See [Reusing Derivatives](reuse_derivatives.md).
+the same cohort template. With `--reuse_outputs transforms=<dataset>`, the
+cohort template is taken from that dataset. See [Reusing Derivatives](reuse_derivatives.md).
 
 The registration QC report of each subject (`xfm/*_desc-viacohort_regqc.html`)
 shows its affine and its `desc-viacohort` warp, and the template's own

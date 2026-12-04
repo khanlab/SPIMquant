@@ -1,0 +1,26 @@
+# The same checks as the quality job in .github/workflows/test.yml, with the
+# tool versions from pixi.lock (dev-only env). Set up once with
+#   pixi run -e dev pre-commit install
+# after which `git commit` fixes the formatting of staged files (re-add them
+# and commit again). Run on everything: pixi run -e dev pre-commit run -a
+repos:
+  - repo: local
+    hooks:
+      - id: isort
+        name: isort
+        entry: pixi run -e dev-only isort --profile black
+        language: system
+        types: [python]
+        # CI only sorts the top-level modules
+        files: ^spimquant/[^/]+\.py$
+      - id: black
+        name: black
+        entry: pixi run -e dev-only black
+        language: system
+        types: [python]
+        files: ^spimquant/
+      - id: snakefmt
+        name: snakefmt
+        entry: pixi run -e dev-only snakefmt
+        language: system
+        files: ^spimquant/.*(Snakefile|\.smk)$

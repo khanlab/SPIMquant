@@ -66,7 +66,7 @@ rule counts_per_voxel_template:
         "subj_quant"
     threads: 16
     resources:
-        mem_mb=scaled_mem_mb(10000, 30000, config["segmentation_level"]),
+        mem_mb=per_attempt(32000),
         runtime=10,
     params:
         coord_column_names=config["template_coord_column_names"],
