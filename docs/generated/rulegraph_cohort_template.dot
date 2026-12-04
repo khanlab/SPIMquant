@@ -28,9 +28,9 @@ digraph snakemake_dag {
 	30[label = "run_vesselfm", color = "0.62 0.6 0.85", style="rounded"];
 	31[label = "import_vesselfm_model", color = "0.45 0.6 0.85", style="rounded"];
 	32[label = "reslice_mask_to_level", color = "0.60 0.6 0.85", style="rounded"];
-	33[label = "run_lantern_plaques", color = "0.62 0.6 0.85", style="rounded"];
-	34[label = "import_lantern_fold", color = "0.43 0.6 0.85", style="rounded"];
-	35[label = "binarize_lantern_plaques", color = "0.15 0.6 0.85", style="rounded"];
+	33[label = "gmmthresh", color = "0.41 0.6 0.85", style="rounded"];
+	34[label = "n4_biasfield", color = "0.51 0.6 0.85", style="rounded"];
+	35[label = "n4_pre_quant", color = "0.51 0.6 0.85", style="rounded"];
 	36[label = "counts_per_voxel", color = "0.30 0.6 0.85", style="rounded"];
 	37[label = "compute_filtered_regionprops", color = "0.27 0.6 0.85", style="rounded"];
 	38[label = "counts_per_voxel_template", color = "0.30 0.6 0.85", style="rounded"];
@@ -91,6 +91,7 @@ digraph snakemake_dag {
 	2 -> 22
 	2 -> 23
 	2 -> 32
+	2 -> 35
 	2 -> 46
 	2 -> 5
 	2 -> 57
@@ -128,14 +129,14 @@ digraph snakemake_dag {
 	30 -> 56
 	31 -> 30
 	32 -> 30
-	32 -> 33
-	33 -> 0
-	33 -> 35
+	32 -> 34
+	32 -> 35
+	33 -> 29
+	33 -> 37
+	33 -> 53
+	33 -> 54
 	34 -> 33
-	35 -> 29
-	35 -> 37
-	35 -> 53
-	35 -> 54
+	35 -> 34
 	36 -> 0
 	37 -> 36
 	37 -> 39
