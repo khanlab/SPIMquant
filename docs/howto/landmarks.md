@@ -34,6 +34,43 @@ landmarks/
   `ses-`, `sample-`, `acq-`); a file that matches no scan or several is skipped
   with a warning. Scans without landmarks are not affected.
 
+- A **protocol id** may appear only once in `tpl-<template>/`: a protocol's
+  revisions keep its id, so keep one revision there (the one the raters used).
+  SPIMquant stops with an error if it finds two.
+
+### Making the dataset with the SPIM QC tool
+
+The landmark page of the SPIM QC tool
+([khanlab.ca/mind-spim-qc](https://www.khanlab.ca/mind-spim-qc/)) places
+landmarks on one image at a time and saves its files for you to put in the
+dataset. For each scan:
+
+1. Open the scan (`.ims`, OME-Zarr, or for MRI the NIfTI the landmarks are placed
+   on), confirm its orientation (step 1), align the template (step 2), load the
+   template protocol, enter your initials and place the landmarks (step 3).
+2. **Save placements (TSV)**. This downloads
+   `<image name>_desc-<rater>_landmarks.tsv` and its `.json` sidecar, named after
+   the image (for example `sub-01_ses-exvivo_sample-brain_acq-4x_desc-ak_landmarks.tsv`
+   for `sub-01_ses-exvivo_sample-brain_acq-4x_SPIM.ims`). Positions are level-0
+   voxel indices of the lightsheet scan, or voxel indices of the NIfTI for MRI.
+   Leave the file names as they are: SPIMquant pairs files with scans by them.
+3. Move both files into the dataset: `sub-<label>/[ses-<label>/]micr/` for a
+   lightsheet scan, `sub-<label>/[ses-<label>/]anat/` for an MRI.
+
+Once per dataset:
+
+4. Create `dataset_description.json`:
+   ```json
+   {"Name": "Manual landmarks", "BIDSVersion": "1.9.0", "DatasetType": "derivative"}
+   ```
+5. Copy the protocol JSON the raters loaded into `tpl-<template>/` (for example
+   `tpl-ABAv3/tpl-ABAv3_desc-fTRE_landmarks.json`). Its `"protocol"` is the id the
+   sidecars name.
+
+Landmarks placed in 3D Slicer can be converted to the same files: load the
+`.mrk.json` or `.fcsv` with "Import 3D Slicer markups" in step 3 (with the NIfTI
+they were placed on, if it is not the image open), then save as above.
+
 ## Landmarks placed on the MRI
 
 With `--register_to_mri`, landmarks placed on the same brain's MRI are scored
