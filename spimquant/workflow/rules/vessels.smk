@@ -1,6 +1,6 @@
 rule import_vesselfm_model:
     input:
-        model=storage(config["models"]["vesselfm"]),
+        model=storage(config["models"]["vesselfm"]["url"]),
     output:
         "resources/models/vesselfm.pt",
     localrule: True

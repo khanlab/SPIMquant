@@ -2,7 +2,7 @@
 
 ``--object_method <STAIN>=daepeaks`` (with ``--seg_method <STAIN>=acenuc``).
 A small centre-only network (MONAI UNet, trained on synthetic probability
-maps; ``daepeaks_models``) turns ACE's probability map into a centre heatmap;
+maps; ``models.daepeaks``) turns ACE's probability map into a centre heatmap;
 its local maxima are the nuclei, so touching nuclei are counted separately.
 It reads the probability map that ``acenuc`` saved, so it can be re-run (new
 model, new threshold) without re-running ACE.

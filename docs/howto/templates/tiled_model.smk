@@ -8,7 +8,7 @@
 rule import_mymodel_model:
     """Download the weights once; inference rules read the local copy."""
     input:
-        model=storage(config["models"]["mymodel"]),
+        model=storage(config["models"]["mymodel"]["url"]),
     output:
         "resources/models/mymodel.pt",
     localrule: True

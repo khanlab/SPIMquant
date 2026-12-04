@@ -7,6 +7,7 @@ nucleus. Both run only inside the analysis mask (brain, --acenuc_regions,
 """
 
 from acenuc_mask import effective_regions, segs_needed
+from seg_plan import SegPlanError, resolve_stain_models
 
 acenuc_stains = seg_plan.stains_using("acenuc")
 daepeaks_stains = [
@@ -14,47 +15,22 @@ daepeaks_stains = [
 ]
 
 
-def resolve_stain_models(stains, models_key, default_key, spec):
-    """{stain: entry of models_key it uses}: its own, else the default_key one."""
-    models = config.get(models_key) or {}
-    default = config.get(default_key)
-    if str(default).lower() in ("none", "null", ""):  # also from --config KEY=null
-        default = None
-    if default is not None and default not in models:
-        raise ValueError(
-            f"{default_key}: {default!r} is not in {models_key} ({sorted(models)})"
+def _stain_models(name, stains, spec):
+    """{stain: models.<name>.stains key it uses} (its own, else the default)."""
+    try:
+        chosen, notes = resolve_stain_models(
+            name, config["models"].get(name), stains, spec
         )
-    chosen = {}
-    for stain in stains:
-        if stain in models:
-            chosen[stain] = stain
-        elif default is not None:
-            chosen[stain] = default
-            print(
-                f"{spec.format(stain=stain)}: no {models_key} entry for {stain}, "
-                f"using the {default} model ({default_key})"
-            )
-        else:
-            raise ValueError(
-                f"{spec.format(stain=stain)}: no {models_key} entry for stain "
-                f"{stain} ({models_key} has {sorted(models)}, {default_key} is null)"
-            )
+    except SegPlanError as e:
+        raise ValueError(str(e)) from None
+    for note in notes:
+        print(f"Note: {note}")
     return chosen
 
 
-# The acenuc_models / daepeaks_models entry each stain uses (outputs keep the
-# stain's own name).
-acenuc_model_of = resolve_stain_models(
-    acenuc_stains,
-    "acenuc_models",
-    "acenuc_default_model",
-    "--seg_method {stain}=acenuc",
-)
-daepeaks_model_of = resolve_stain_models(
-    daepeaks_stains,
-    "daepeaks_models",
-    "daepeaks_default_model",
-    "--object_method {stain}=daepeaks",
+acenuc_model_of = _stain_models("acenuc", acenuc_stains, "--seg_method {stain}=acenuc")
+daepeaks_model_of = _stain_models(
+    "daepeaks", daepeaks_stains, "--object_method {stain}=daepeaks"
 )
 
 # Outputs on the models' grid are named for it (an Imaris pyramid has no such
@@ -89,14 +65,15 @@ def acenuc_model_input(key):
 
     def _input(wildcards):
         model = acenuc_model_of[wildcards.stain]
-        path = str(config["acenuc_models"][model][key])
+        path = str(config["models"]["acenuc"]["stains"][model][key])
         return storage(path) if "://" in path else path
 
     return _input
 
 
 def daepeaks_model_input(wildcards):
-    path = str(config["daepeaks_models"][daepeaks_model_of[wildcards.stain]])
+    model = daepeaks_model_of[wildcards.stain]
+    path = str(config["models"]["daepeaks"]["stains"][model])
     return storage(path) if "://" in path else path
 
 

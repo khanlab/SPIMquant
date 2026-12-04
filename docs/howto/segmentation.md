@@ -232,8 +232,8 @@ pixi run -e gpu spimquant /bids /output participant --seg_method Abeta=lantern,g
 
 Two deep-learning steps for nucleus stains, split like every other method into a mask and its objects:
 
-- **`acenuc` (mask method)**: the foreground probability of ACE ([Attarpour et al., *Nature Methods* 2025](https://doi.org/10.1038/s41592-024-02583-1); the UNet + UNETR ensemble distributed with [MIRACL](https://miracl.readthedocs.io)), **fine-tuned per stain**. The weights per stain are in `acenuc_models` (NeuN so far). A stain without an entry uses the `acenuc_default_model` entry (NeuN), so e.g. `--seg_method Iba1=acenuc` runs the NeuN model; start-up prints which model each stain uses. Set `acenuc_default_model: null` to allow only the listed stains. The probability is saved (`desc-acenuc_probseg`, uint8 0–100), and the mask is p ≥ 0.5 (`acenuc_mask_threshold`).
-- **`daepeaks` (object method)**: a small centre-only network (MONAI UNet trained on synthetic probability maps, `daepeaks_models`; other stains use `daepeaks_default_model`, NeuN) turns the saved probability into a centre heatmap. Its peaks are the nuclei, so touching nuclei are counted separately. It is **only valid with `acenuc`**, and it is `acenuc`'s default object method. Because it reads the saved probability map, it can be re-run with a new model or threshold without re-running ACE.
+- **`acenuc` (mask method)**: the foreground probability of ACE ([Attarpour et al., *Nature Methods* 2025](https://doi.org/10.1038/s41592-024-02583-1); the UNet + UNETR ensemble distributed with [MIRACL](https://miracl.readthedocs.io)), **fine-tuned per stain**. The weights per stain are in `models.acenuc.stains` (NeuN so far; `role: mask`). A stain without an entry uses the `models.acenuc.default` entry (NeuN), so e.g. `--seg_method Iba1=acenuc` runs the NeuN model; start-up prints which model each stain uses. Set `default: null` to allow only the listed stains. The probability is saved (`desc-acenuc_probseg`, uint8 0–100), and the mask is p ≥ 0.5 (`acenuc_mask_threshold`).
+- **`daepeaks` (object method)**: a small centre-only network (MONAI UNet trained only on synthetic probability maps, never on real images; `models.daepeaks`, `role: objects`; other stains use its `default`, NeuN) turns the saved probability into a centre heatmap. Its peaks are the nuclei, so touching nuclei are counted separately. It is **only valid with `acenuc`**, and it is `acenuc`'s default object method. Because it reads the saved probability map, it can be re-run with a new model or threshold without re-running ACE.
 
 ```bash
 # NeuN nuclei: mask + one row per nucleus (counts, density, per-region tables)
@@ -283,7 +283,7 @@ brain mask  AND  (--acenuc_regions, grown by acenuc_region_margin_um; else the w
 
 **Models, citation and licence.**
 - **Citation.** `acenuc` is built on ACE; please cite: Attarpour A, Osmann J, Rinaldi A, et al. A deep learning pipeline for three-dimensional brain-wide mapping of local neuronal ensembles in teravoxel light-sheet microscopy. *Nature Methods* 22, 600–611 (2025). [doi:10.1038/s41592-024-02583-1](https://doi.org/10.1038/s41592-024-02583-1)
-- **ACE weights.** Fine-tuned from MIRACL's ACE weights, which are under GPL-3.0. The architectures are vendored as plain PyTorch (`ace_arch.py`, Apache-2.0 from MONAI 0.9), so the weights load with no MIRACL install. For now `acenuc_models` holds paths on the Khan lab cluster, so `acenuc` runs only there until the weights are published.
+- **ACE weights.** Fine-tuned from MIRACL's ACE weights, which are under GPL-3.0. The architectures are vendored as plain PyTorch (`ace_arch.py`, Apache-2.0 from MONAI 0.9), so the weights load with no MIRACL install. For now `models.acenuc` holds paths on the Khan lab cluster, so `acenuc` runs only there until the weights are published.
 - **Licence of the fine-tuned weights (our reading of GPL-3.0, not legal advice).** Fine-tuning modifies the original weights, so the fine-tuned weights are a modified version of a GPL-3.0 work:
     - **Distributing them is allowed** under GPL-3.0 itself (sections 2 and 5), and the plan is to publish them on Hugging Face, as LANTERN's are.
     - **That release must:**
@@ -295,7 +295,7 @@ brain mask  AND  (--acenuc_regions, grown by acenuc_region_margin_um; else the w
     - **Outputs are not covered:** the GPL does not cover what running the models produces (probability maps, masks, counts; section 2).
     - **SPIMquant stays MIT** because the weights are a separate download (`storage()`, as for LANTERN), not bundled in the repository or package. They must not be added to it.
 - **Centre DAE.** Trained in spim-adapt and exported for SPIMquant; entirely ours, MIT, so it can be published without these conditions.
-- **Adding a stain.** Add one entry to `acenuc_models` and one to `daepeaks_models`, then validate the result. Until then the stain runs with the default (NeuN) models, which are not validated on it.
+- **Adding a stain.** Add one entry to `models.acenuc.stains` and one to `models.daepeaks.stains`, then validate the result. Until then the stain runs with the default (NeuN) models, which are not validated on it.
 
 **Validation and limitations.**
 - **Validated for NeuN in cortex only.** On M11, the counts of 279 cortex blocks match the development pipeline (×0.999, recall and precision > 0.99). Finer structures are not resolvable at 1.95 × 1.95 × 2.75 µm, hence the default exclusions.

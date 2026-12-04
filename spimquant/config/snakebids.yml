@@ -399,8 +399,8 @@ parse_args:
 
       ``acenuc`` – nucleus probability from ACE (Attarpour et al., Nature
       Methods 22, 600-611, 2025, doi:10.1038/s41592-024-02583-1; the UNet +
-      UNETR ensemble distributed with MIRACL) fine-tuned per stain (``acenuc_models`` in the config; NeuN so
-      far, and other stains use ``acenuc_default_model``, NeuN), on the models' own grid (``acenuc_voxel_um``, 1.95 x 1.95 x 2.75
+      UNETR ensemble distributed with MIRACL) fine-tuned per stain (``models.acenuc`` in the config; NeuN so
+      far, and other stains use its ``default``, NeuN), on the models' own grid (``acenuc_voxel_um``, 1.95 x 1.95 x 2.75
       µm for the 4x lightsheet data) and raw intensities.  Saves the
       probability map; the mask is p >= 0.5.  Its nuclei are counted with
       ``--object_method daepeaks`` (its default).  Runs only inside the
@@ -437,8 +437,8 @@ parse_args:
       probability map that ``--seg_method acenuc`` saves (so only with
       ``acenuc``, and its default there): touching nuclei are counted
       separately.  One row per nucleus, with ``heat``, ``p_ace`` and
-      ``nvoxels`` columns.  Models per stain in ``daepeaks_models`` (other stains use
-      ``daepeaks_default_model``, NeuN).
+      ``nvoxels`` columns.  Models per stain in ``models.daepeaks`` (other stains use its
+      ``default``, NeuN); trained on synthetic probability maps only.
       Requires a GPU.
 
       ``none`` – no objects: only field fraction and volume for that stain.
@@ -1340,17 +1340,48 @@ templates:
         from: https://zenodo.org/records/24570359/files/tpl-CD31_from-ABAv3_to-CD31_desc-antsMulti_xfm.nii.gz
         to: https://zenodo.org/records/24570359/files/tpl-CD31_from-CD31_to-ABAv3_desc-antsMulti_xfm.nii.gz
 
+# Deep-learning models. Each has a role: ``mask`` (a mask method, run by
+# --seg_method or the vessel step: writes the stain's probability / mask) or
+# ``objects`` (an object method, run by --object_method: instances or centres
+# for counts and per-object quantification). The start-up check rejects a
+# model used in the other role. Weights are a URL (fetched once with
+# storage()) or a local path. A model with per-stain weights lists them under
+# ``stains``; ``default`` names the entry used by a stain without its own
+# (null: such a stain is an error). The model each stain uses is printed at
+# start-up; outputs keep the stain's own name.
 models:
-  vesselfm: https://huggingface.co/bwittmann/vesselFM/resolve/main/vesselFM_base.pt
-  # URL template for one fold of a LANTERN ensemble. {name} and {revision}
-  # come from --lantern_config (<name>[@<revision>], revision defaults to
-  # main), {fold} from 0..plaque_n_folds-1. Every apooladi/lantern-* repo
-  # follows the lantern-ki3-abeta layout, so this one template covers all of
-  # them.
-  lantern: https://huggingface.co/apooladi/lantern-{name}/resolve/{revision}/fold{fold}/seg_model.pt
+  vesselfm:
+    role: mask
+    url: https://huggingface.co/bwittmann/vesselFM/resolve/main/vesselFM_base.pt
+  lantern:
+    role: mask
+    # URL template for one fold of a LANTERN ensemble. {name} and {revision}
+    # come from --lantern_config (<name>[@<revision>], revision defaults to
+    # main), {fold} from 0..plaque_n_folds-1. Every apooladi/lantern-* repo
+    # follows the lantern-ki3-abeta layout, so this one template covers all of
+    # them.
+    url: https://huggingface.co/apooladi/lantern-{name}/resolve/{revision}/fold{fold}/seg_model.pt
+  # --seg_method STAIN=acenuc: ACE (UNet + UNETR ensemble distributed with
+  # MIRACL; Attarpour et al., Nat Methods 2025, doi:10.1038/s41592-024-02583-1)
+  # fine-tuned per stain. The fine-tuned weights are a modified version of
+  # MIRACL's GPL-3.0 weights; until they are published (GPL-3.0, on Hugging
+  # Face, see docs/howto/segmentation.md) these are paths on the Khan lab cluster.
+  acenuc:
+    role: mask
+    default: NeuN
+    stains:
+      NeuN:
+        # ACE fine-tuned on NeuN (strat pseudo-labels + STopo w 1e-3, control DAE)
+        unet: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/ace/ft_neun_ctrl_strat_stopo_w1e-3/unet.pth
+        unetr: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/ace/ft_neun_ctrl_strat_stopo_w1e-3/unetr.pth
+  # --object_method STAIN=daepeaks: centre DAE trained on synthetic probability
+  # maps only (MIT), exported with spim-adapt dae_centres/export_spimquant.py.
+  daepeaks:
+    role: objects
+    default: NeuN
+    stains:
+      NeuN: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/dae/centre_dae_c1b_wmse_spimquant.pt
 
-
-  
 templatereg:
   desc: N4brain
 
@@ -1805,19 +1836,7 @@ gpu_seg_method_fallbacks:
 gpu_object_method_fallbacks:
   daepeaks: components
 
-# acenuc (--seg_method STAIN=acenuc): nucleus probability from ACE, the UNet +
-# UNETR ensemble distributed with MIRACL (Attarpour et al., Nat Methods 2025,
-# doi:10.1038/s41592-024-02583-1), fine-tuned per stain. A stain not listed in
-# acenuc_models uses the acenuc_default_model entry (null: only listed stains
-# can use acenuc). The model each stain uses is printed at start-up. The fine-tuned ACE weights are a modified version of
-# MIRACL's GPL-3.0 weights; until they are published (GPL-3.0, on Hugging Face,
-# see docs/howto/segmentation.md) these are paths on the Khan lab cluster.
-acenuc_models:
-  NeuN:
-    # ACE fine-tuned on NeuN (strat pseudo-labels + STopo w 1e-3, control DAE)
-    unet: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/ace/ft_neun_ctrl_strat_stopo_w1e-3/unet.pth
-    unetr: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/ace/ft_neun_ctrl_strat_stopo_w1e-3/unetr.pth
-acenuc_default_model: NeuN
+# acenuc (--seg_method STAIN=acenuc; weights in models.acenuc): settings.
 # The models' grid, x y z in um (the 4x lightsheet data with x-y binned 2 x 2).
 # Reached from the coarsest pyramid level at or below acenuc_level by integer
 # block averaging: level 0 binned (1, 2, 2) for an Imaris pyramid that halves z
@@ -1859,13 +1878,8 @@ acenuc_default_exclude_regions:
 # as NA (not 0) in the acenuc per-region tables.
 acenuc_min_coverage: 0.5
 
-# daepeaks (--object_method STAIN=daepeaks): centre DAE per stain, exported
-# with spim-adapt dae_centres/export_spimquant.py (MIT). Threshold and radius
-# default to the checkpoint's readout (0.4, 3 um) when null. A stain not listed
-# uses the daepeaks_default_model entry (null: only listed stains).
-daepeaks_models:
-  NeuN: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/dae/centre_dae_c1b_wmse_spimquant.pt
-daepeaks_default_model: NeuN
+# daepeaks (--object_method STAIN=daepeaks; weights in models.daepeaks):
+# threshold and radius default to the checkpoint's readout (0.4, 3 um) when null.
 daepeaks_threshold: null
 daepeaks_radius_um: null
 daepeaks_batch_size: 4

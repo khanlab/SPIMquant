@@ -3,7 +3,7 @@
 ``--seg_method <STAIN>=acenuc``.  ACE (Attarpour et al., Nature Methods 22,
 600-611, 2025, doi:10.1038/s41592-024-02583-1; the UNet + UNETR ensemble
 distributed with MIRACL),
-fine-tuned per stain (``acenuc_models``), on the models' own grid
+fine-tuned per stain (``models.acenuc``), on the models' own grid
 (``acenuc_voxel_um``), run through the shared tiled-inference engine.  The
 output is ACE's foreground probability as uint8 (0-100); the mask
 (p >= 0.5) is made from it by ``binarize_acenuc.py``, and the centre DAE

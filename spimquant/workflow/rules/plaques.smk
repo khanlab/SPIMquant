@@ -26,7 +26,7 @@ rule import_lantern_fold:
     """
     input:
         model=lambda wildcards: storage(
-            config["models"]["lantern"].format(
+            config["models"]["lantern"]["url"].format(
                 name=wildcards.name, revision=wildcards.revision, fold=wildcards.fold
             )
         ),
