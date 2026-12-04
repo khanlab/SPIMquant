@@ -8,6 +8,9 @@
 # `label` and `flags` are shown in the docs: the outputs reference says which
 # options produce the files that the default run does not.
 #
+# `prepare` (optional) is a bash script run in a copy of the dataset before the
+# dry run; `{bids}` in `args` is that copy's path.
+#
 # To document a new optional output: add a scenario that turns it on, run
 # `pixi run docs-introspect`, and describe any new suffix in
 # docs/gen/descriptions.yml (`pixi run -e docs docs-check` lists them).
@@ -78,9 +81,23 @@ scenarios:
     label: Nuclei (acenuc + daepeaks)
     flags: --seg_method NeuN=acenuc
     rulegraph: false
-    # NeuN has its own weights in models.acenuc (others use its default)
+    # The acenuc / daepeaks weights are local files (until published), so the
+    # dry run gets empty stand-ins through a config file that overrides
+    # models.acenuc / models.daepeaks (a dry run never reads them).
+    prepare: |
+      mkdir -p ci_weights
+      touch ci_weights/unet.pth ci_weights/unetr.pth ci_weights/centre_dae.pt
+      cat > ci_models.yml <<EOF
+      models:
+        acenuc:
+          stains:
+            NeuN: {unet: $PWD/ci_weights/unet.pth, unetr: $PWD/ci_weights/unetr.pth}
+        daepeaks:
+          stains:
+            NeuN: $PWD/ci_weights/centre_dae.pt
+      EOF
     args: [--gpu, "yes", --sample_staining, AutoF, NeuN, Iba1, CD31,
-           --seg_method, NeuN=acenuc]
+           --seg_method, NeuN=acenuc, --configfile, "{bids}/ci_models.yml"]
 
   - name: patches
     label: Atlas patches
