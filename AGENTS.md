@@ -4,10 +4,11 @@ SPIMquant is a Snakemake workflow packaged as a BIDS App (snakebids).
 Entry point `spimquant/run.py`; CLI options, defaults and templates in
 `spimquant/config/snakebids.yml`; rules in `spimquant/workflow/rules/`,
 scripts in `spimquant/workflow/scripts/`. Environments are pixi
-(`pixi run -e dev|gpu|docs ...`).
+(`pixi run -e dev|gpu|test|docs ...`).
 
 Before committing: `pixi run -e dev quality_check` (black, isort, snakefmt),
-`pixi run -e dev pytest tests/`, and a dry run
+`pixi run -e dev test` (or `test-fast`, which skips the `slow` tests),
+and a dry run
 (`pixi run spimquant tests/bids_ds /tmp/out participant -n`).
 
 ## Keeping the docs in sync

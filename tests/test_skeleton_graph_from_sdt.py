@@ -128,6 +128,8 @@ def test_aggregate_block_tables_handles_empty_entries():
     assert out.empty
 
 
+# ~2000 blocks of the 300^3 example volume, computed one by one: ~5 minutes
+@pytest.mark.slow
 def test_process_chunk_and_chunked_aggregation_generate_graph_without_duplicates():
     vessels, skeleton = _load_example_or_synthetic()
     sdt = _signed_distance_from_mask(vessels)

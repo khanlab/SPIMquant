@@ -13,11 +13,14 @@ pixi install -e dev
 
 ## Checks
 
-CI runs these on every push; run them before opening a pull request:
+CI (`.github/workflows/test.yml`) runs these on pull requests that are
+ready for review, not on drafts; run them before opening one:
 
 ```bash
 pixi run -e dev quality_check        # black, isort, snakefmt (quality_fix to fix)
-pixi run -e dev pytest tests/        # unit tests of the workflow scripts
+pixi run -e dev test                 # unit tests of the workflow scripts (~6 min)
+pixi run -e dev test-fast            # the same without the slow tests (~1 min)
+pixi run -e dev test-cov             # with a coverage report (coverage.xml)
 pixi run spimquant tests/bids_ds /tmp/out participant -n   # the workflow builds
 ```
 

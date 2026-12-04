@@ -36,7 +36,7 @@ and, for coding agents, [AGENTS.md](AGENTS.md). Checks:
 
 ```bash
 pixi run -e dev quality_check
-pixi run -e dev pytest tests/
+pixi run -e dev test
 ```
 
 ## Citing

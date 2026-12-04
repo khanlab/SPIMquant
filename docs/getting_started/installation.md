@@ -22,6 +22,7 @@ The repository defines several environments; choose one with `pixi run -e <env>`
 | `default` | Running SPIMquant on CPU. |
 | `gpu` | Running with CUDA PyTorch, for LANTERN (`--seg_method lantern`), vesselFM and FireANTs. Needs an NVIDIA driver; on a GPU-less SLURM login node see [Running SPIMquant](../usage/running.md#gpu-steps). |
 | `dev` | `default` plus formatters, pytest and napari. |
+| `test` | `default` plus pytest and pytest-cov; what CI runs the unit tests in. |
 | `docs` | Building this documentation. |
 
 ## As a conda package

@@ -69,7 +69,7 @@ def _setup_logging(log_path):
     return logger
 
 
-def apply_group_stats_filter(df, where_expr, log):
+def apply_group_stats_filter(df, where_expr, log=None):
     """Apply a pandas query expression to filter rows from a participants DataFrame.
 
     Parameters
@@ -79,7 +79,9 @@ def apply_group_stats_filter(df, where_expr, log):
     where_expr : str or None
         Pandas query expression string (e.g. ``"treatment in ['pbs','lecanemab']"``).
         Pass ``None`` or an empty string to skip filtering and return *df* unchanged.
-    log : logging.Logger
+    log : logging.Logger, optional
+        Logger for the row counts; defaults to the ``perform_group_stats``
+        logger (so the function can be called without the rule's log setup).
 
     Returns
     -------
@@ -94,6 +96,8 @@ def apply_group_stats_filter(df, where_expr, log):
     """
     if not where_expr:
         return df
+    if log is None:
+        log = logging.getLogger("perform_group_stats")
 
     n_before = len(df)
     try:

@@ -25,3 +25,8 @@ docs/reference/workflow.md
 docs/reference/img/
 docs/examples/index.md
 site/
+
+# test and coverage reports
+.coverage
+coverage.xml
+pytest.xml
