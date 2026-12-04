@@ -210,11 +210,77 @@ def check_seg_method(method):
             f"Use --seg_method {method[: -len('+inst')]} with --object_method "
             "watershed (or STAIN=watershed)."
         )
-    if not any(p.match(method) for p in SEG_METHOD_PATTERNS.values()):
+    if not is_seg_method(method):
         raise SegPlanError(
             f"--seg_method {method}: unknown method; expected one of th<value>, "
             "otsu+k<k>i<i>, gmm+n<n>k<k>, dog+s<s>r<r>k<k>, lantern or acenuc"
         )
+
+
+# The role of a deep-learning model (config ``models.<name>.role``): ``mask``
+# models write a stain's probability / mask (mask methods, vessels); ``objects``
+# models turn a mask method's output into instances or centres (object methods).
+MODEL_ROLES = ("mask", "objects")
+
+
+def is_seg_method(method):
+    return any(p.match(method) for p in SEG_METHOD_PATTERNS.values())
+
+
+def check_model_roles(models):
+    """Check config ``models``: every entry has a valid ``role``, and a model
+    named like a mask / object method has the role that method needs."""
+    for name, entry in (models or {}).items():
+        role = entry.get("role") if isinstance(entry, dict) else None
+        if role not in MODEL_ROLES:
+            raise SegPlanError(
+                f"models.{name}: role {role!r}; expected one of {', '.join(MODEL_ROLES)}"
+            )
+        if name in OBJECT_METHODS and role != "objects":
+            raise SegPlanError(
+                f"models.{name}: an object method (--object_method {name}) needs "
+                f"role 'objects', not {role!r}"
+            )
+        if is_seg_method(name) and role != "mask":
+            raise SegPlanError(
+                f"models.{name}: a mask method (--seg_method {name}) needs role "
+                f"'mask', not {role!r}"
+            )
+
+
+def resolve_stain_models(name, entry, stains, spec):
+    """({stain: key under models.<name>.stains it uses}, notes).
+
+    A stain uses its own entry, else ``default`` (None / null / "none": an error
+    for a stain without its own). `spec` formats the option for messages, e.g.
+    ``"--seg_method {stain}=acenuc"``.
+    """
+    entry = entry or {}
+    weights = entry.get("stains") or {}
+    default = entry.get("default")
+    if str(default).lower() in ("none", "null", ""):  # also from --config ...=null
+        default = None
+    if default is not None and default not in weights:
+        raise SegPlanError(
+            f"models.{name}.default: {default!r} is not in models.{name}.stains "
+            f"({sorted(weights)})"
+        )
+    chosen, notes = {}, []
+    for stain in stains:
+        if stain in weights:
+            chosen[stain] = stain
+        elif default is not None:
+            chosen[stain] = default
+            notes.append(
+                f"{spec.format(stain=stain)}: no models.{name}.stains entry for "
+                f"{stain}, using the {default} model (models.{name}.default)"
+            )
+        else:
+            raise SegPlanError(
+                f"{spec.format(stain=stain)}: no models.{name}.stains entry for "
+                f"{stain} (has {sorted(weights)}; models.{name}.default is null)"
+            )
+    return chosen, notes
 
 
 def check_object_method(method):

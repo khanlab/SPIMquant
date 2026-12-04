@@ -62,11 +62,13 @@ Copy [`docs/howto/templates/tiled_model.smk`](templates/tiled_model.smk) into a 
 - `import_mymodel_model` downloads the weights once into `resources/models/`, so inference jobs never touch the network.
 - `run_mymodel` runs the script.  Keep `tasks_per_gpu=0`: without it the SLURM executor asks for one task per GPU, and `srun` launches the whole job once per GPU.
 
-Add the weights URL and the tiling options to `spimquant/config/snakebids.yml`:
+Add the model (its `role` and weights URL) and the tiling options to `spimquant/config/snakebids.yml`.  `role` is `mask` for a model that writes a stain's probability or mask (a `--seg_method`) and `objects` for one that turns that into instances or centres (an `--object_method`); the start-up check rejects a model used in the other role:
 
 ```yaml
 models:
-  mymodel: https://huggingface.co/<org>/<repo>/resolve/main/<file>.pt
+  mymodel:
+    role: mask           # mask (a mask method) or objects (an object method)
+    url: https://huggingface.co/<org>/<repo>/resolve/main/<file>.pt
 
 mymodel_tile: 128        # the patch size the model was trained on
 mymodel_stride: 64       # overlap is tile - stride; also the halo per block

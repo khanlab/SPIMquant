@@ -460,9 +460,16 @@ from seg_plan import (
     SegPlan,
     SegPlanError,
     apply_gpu_fallback,
+    check_model_roles,
     resolve_seg_plan,
     torch_has_cuda,
 )
+
+# every deep-learning model in config["models"] has a role (mask / objects)
+try:
+    check_model_roles(config.get("models"))
+except SegPlanError as _e:
+    raise ValueError(str(_e)) from None
 
 # GPU methods are only used where torch has CUDA (the gpu pixi environment),
 # unless --gpu says otherwise
