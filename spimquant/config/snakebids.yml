@@ -96,7 +96,6 @@ parse_args_groups:
   "INTENSITY CORRECTION": "Bias-field correction before segmentation."
   "SEGMENTATION": "Which stains are segmented, how, and at which level."
   "LANTERN": "Settings of the LANTERN amyloid-beta plaque models (--seg_method lantern)."
-  "ACENUC": "Settings of the ACE nucleus models (--seg_method acenuc, --object_method daepeaks)."
   "VESSELS": "Vessel segmentation with vesselFM."
   "FIBRES": "Fibre orientation analysis."
   "MRI": "Registration to the same brain's MRI."
@@ -404,9 +403,9 @@ parse_args:
       µm for the 4x lightsheet data) and raw intensities.  Saves the
       probability map; the mask is p >= 0.5.  Its nuclei are counted with
       ``--object_method daepeaks`` (its default).  Runs only inside the
-      analysis mask (``--acenuc_regions``, ``--acenuc_exclude_regions``;
-      by default the brain without the hippocampus proper and the
-      cerebellum).  Validated in cortex only.  Requires a GPU.
+      stain's inference mask (``--inference_regions``,
+      ``--inference_exclude_regions``; for NeuN by default the brain without
+      the hippocampus proper and the cerebellum).  Validated in cortex only.  Requires a GPU.
 
       The object method is set separately (``--object_method``); the old
       ``+inst`` suffix is rejected.
@@ -446,36 +445,41 @@ parse_args:
     default: null
     nargs: '+'
 
-  --acenuc_regions:
-    group: "ACENUC"
+  --inference_regions:
+    group: "SEGMENTATION"
     help: >
-      Run ``--seg_method acenuc`` (and ``daepeaks``) only in these atlas
-      regions instead of the whole brain, each as ``[SEG:]NAME``: a name,
-      abbreviation or label index of the atlas segmentation SEG (default
-      ``acenuc_regions_seg``, ``coarse``), e.g. ``Isocortex``,
-      ``"Olfactory areas"``, ``mid:CA``.  Separate by spaces or commas; quote
-      names with spaces.  Without a hemisphere prefix a name means both
-      hemispheres; ``L_`` / ``R_`` selects one.  The regions are grown by
-      ``acenuc_region_margin_um`` so registration error does not clip nuclei
-      at their edge.  Naming a region that is excluded by default
-      (``--acenuc_exclude_regions``) includes it.  ``none``: whole brain.
-      (default: whole brain)
-    metavar: REGION
+      Run a stain's deep-learning models (``lantern``, ``acenuc`` /
+      ``daepeaks``, and vesselFM for the vessel stain) only in these atlas
+      regions instead of the whole brain: ``STAIN=REGION[,REGION...]``, or a
+      bare ``REGION[,...]`` for every stain not named (same precedence as
+      ``--seg_method``).  Each region is ``[SEG:]NAME``: a name, abbreviation
+      or label index of the atlas segmentation SEG (default
+      ``inference_regions_seg``, ``coarse``), e.g. ``NeuN=Isocortex``,
+      ``"NeuN=Olfactory areas,mid:CA"``.  Quote names with spaces.  Without a
+      hemisphere prefix a name means both hemispheres; ``L_`` / ``R_`` selects
+      one.  The regions are grown by ``inference_region_margin_um`` so
+      registration error does not clip objects at their edge.  Naming a region
+      that is excluded by default (``--inference_exclude_regions``) includes
+      it.  ``STAIN=none``: whole brain.  Methods that do not run a model
+      (gmm, otsu, ...) ignore it.  (default: whole brain)
+    metavar: SPEC
     nargs: '+'
     default:
 
-  --acenuc_exclude_regions:
-    group: "ACENUC"
+  --inference_exclude_regions:
+    group: "SEGMENTATION"
     help: >
-      Never run ``acenuc`` / ``daepeaks`` in these atlas regions (same
-      ``[SEG:]NAME`` syntax as ``--acenuc_regions``; exact atlas boundary).
-      An exclusion given here wins over an inclusion.  Regions not analysed
-      are reported as NA in the per-region tables.  ``none``: exclude
-      nothing.  (default: ``acenuc_default_exclude_regions`` in the config,
-      the hippocampal region -- Ammon's horn, dentate gyrus, fasciola cinerea,
-      induseum griseum -- and the cerebellum; the entorhinal cortex and
-      subiculum are kept)
-    metavar: REGION
+      Never run a stain's deep-learning models in these atlas regions (same
+      ``STAIN=REGION[,...]`` syntax as ``--inference_regions``; exact atlas
+      boundary).  An exclusion given here wins over an inclusion.  The
+      fraction of each region that was analysed is the ``coverage`` column of
+      that stain's region tables.  ``STAIN=none``: exclude nothing.  A stain
+      not named keeps its defaults (``inference_default_exclude_regions`` in
+      the config: for NeuN the hippocampal region -- Ammon's horn, dentate
+      gyrus, fasciola cinerea, induseum griseum -- and the cerebellum, where
+      nuclei are too dense to resolve on acenuc's grid; the entorhinal cortex
+      and subiculum are kept).
+    metavar: SPEC
     nargs: '+'
     default:
 
@@ -1862,20 +1866,25 @@ acenuc_n_gpus: 1
 acenuc_blocks_in_flight: 6
 # The p >= threshold mask (field fraction, QC, generic object methods).
 acenuc_mask_threshold: 0.5
-# Analysis mask (--acenuc_regions, --acenuc_exclude_regions): atlas used for
-# names without a SEG: prefix, margin kept around included regions, and the
-# default exclusions. The atlases are flat: the hippocampal region (CA, DG, FC, IG)
-# is only separate from the entorhinal cortex / subiculum (RHP) in "mid".
-acenuc_regions_seg: coarse
-acenuc_region_margin_um: 100
-acenuc_default_exclude_regions:
-  - mid:CA
-  - mid:DG
-  - mid:FC
-  - mid:IG
-  - coarse:CB
-# Regions with less than this fraction inside the analysis mask are reported
-# as NA (not 0) in the acenuc per-region tables.
+# Inference masks (--inference_regions, --inference_exclude_regions): atlas used
+# for region names without a SEG: prefix, and the margin kept around included
+# regions so registration error does not clip objects at their edge.
+inference_regions_seg: coarse
+inference_region_margin_um: 100
+# Regions each stain's deep-learning models skip unless --inference_exclude_regions
+# names the stain (STAIN=none: none). NeuN (acenuc): the hippocampal region (CA,
+# DG, FC, IG) and the cerebellum, where nuclei are too dense to resolve on the
+# acenuc grid. The atlases are flat: the hippocampal region is only separate from
+# the entorhinal cortex / subiculum (RHP) in "mid".
+inference_default_exclude_regions:
+  NeuN:
+    - mid:CA
+    - mid:DG
+    - mid:FC
+    - mid:IG
+    - coarse:CB
+# Regions with less than this fraction inside a stain's inference mask are
+# reported as NA (not 0) in its per-region tables.
 acenuc_min_coverage: 0.5
 
 # daepeaks (--object_method STAIN=daepeaks; weights in models.daepeaks):

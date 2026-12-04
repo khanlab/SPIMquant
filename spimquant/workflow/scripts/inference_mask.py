@@ -1,22 +1,26 @@
-"""The acenuc analysis mask: where the nucleus models run and nuclei are kept.
+"""Inference masks: where a stain's deep-learning models run (and its objects are kept).
 
     kept = brain mask (registration stain)
-           AND (included regions grown by acenuc_region_margin_um, or the whole brain)
+           AND (included regions grown by inference_region_margin_um, or the whole brain)
            AND NOT excluded regions (exact atlas boundary)
 
+Set per stain with ``--inference_regions`` / ``--inference_exclude_regions``
+(``STAIN=REGION[,REGION...]``, or a bare ``REGION[,...]`` for every stain not
+named) and the per-stain defaults ``inference_default_exclude_regions``. It
+applies to every model run through the tiled-inference engine (lantern,
+vesselfm, acenuc, daepeaks); a stain with no regions keeps the plain brain mask.
+
 Regions are given as ``[SEG:]NAME``: a name, abbreviation or label index of the
-atlas segmentation ``SEG`` (default ``acenuc_regions_seg``), e.g. ``Isocortex``,
-``mid:CA``, ``coarse:L_CB``, ``mid:37``.  Without a hemisphere prefix a name
-means both hemispheres; ``L_`` / ``R_`` selects one.  Entries may also be
-comma-separated lists.
+atlas segmentation ``SEG`` (default ``inference_regions_seg``), e.g.
+``Isocortex``, ``mid:CA``, ``coarse:L_CB``, ``mid:37``.  Without a hemisphere
+prefix a name means both hemispheres; ``L_`` / ``R_`` selects one.
 
 The mask is written on the brain mask's grid (a low-res NIfTI), which is what
-the tiled-inference engine samples to skip tiles and drop nuclei; the subject-
+the tiled-inference engine samples to skip tiles and drop objects; the subject-
 space atlases (at registration_level) are resampled onto it by their affines.
 
 ``coverage`` mode writes, for one atlas segmentation, the fraction of each
-region inside the mask, so that the per-region tables can report regions that
-were not analysed as NA instead of 0.
+region inside the mask (the ``coverage`` column of that stain's region tables).
 
 The functions above ``main`` import neither nibabel nor snakemake.
 """
@@ -65,6 +69,49 @@ def effective_regions(include, exclude, default_exclude):
         if [s.lower() for s in exc] == ["none"]:
             exc = []
     return inc, exc
+
+
+def parse_stain_regions(values):
+    """({stain: [regions]}, [regions for every stain not named]) of the values
+    of --inference_regions / --inference_exclude_regions (``STAIN=REGIONS`` or a
+    bare ``REGIONS``; repeated stains add up)."""
+    by_stain, bare = {}, []
+    if values is None:
+        return by_stain, bare
+    for v in values if isinstance(values, (list, tuple)) else [values]:
+        stain, sep, rest = str(v).partition("=")
+        if sep:
+            by_stain.setdefault(stain.strip(), []).extend(split_regions(rest))
+        else:
+            bare.extend(split_regions(v))
+    return by_stain, bare
+
+
+def _for_stain(by_stain, stain):
+    """The entry of `stain` (exact name, else ignoring case), or None."""
+    if stain in by_stain:
+        return by_stain[stain]
+    low = {k.lower(): v for k, v in by_stain.items()}
+    return low.get(str(stain).lower())
+
+
+def stain_regions(stain, include, exclude, default_exclude):
+    """(include, exclude) for one stain, after its defaults and ``none``.
+
+    `include` / `exclude` are the raw option values (see parse_stain_regions);
+    `default_exclude` maps stains to their default exclusions.  A stain's own
+    ``STAIN=`` entry wins over a bare one; with neither, exclusions are the
+    stain's defaults (see effective_regions).
+    """
+    inc_by, inc_bare = parse_stain_regions(include)
+    exc_by, exc_bare = parse_stain_regions(exclude)
+    inc = _for_stain(inc_by, stain)
+    if inc is None:
+        inc = inc_bare
+    exc = _for_stain(exc_by, stain)
+    if exc is None:
+        exc = exc_bare or None
+    return effective_regions(inc, exc, _for_stain(default_exclude or {}, stain) or [])
 
 
 def segs_needed(include, exclude, default_seg):
@@ -124,7 +171,7 @@ def resolve_names(by_index, names, seg="atlas"):
             | {_bare(a) for _, a in by_index.values() if a}
         )
         raise ValueError(
-            f"acenuc regions {missing} not found in the {seg} atlas; its names and "
+            f"inference regions {missing} not found in the {seg} atlas; its names and "
             f"abbreviations include {known[:60]}"
         )
     return sorted(labels)
@@ -140,7 +187,7 @@ def resolve_regions(specs, default_seg, labels_by_seg):
         seg, name = parse_region(spec, default_seg)
         if seg not in labels_by_seg:
             raise ValueError(
-                f"acenuc region {spec!r}: atlas segmentation {seg!r} is not available "
+                f"inference region {spec!r}: atlas segmentation {seg!r} is not available "
                 f"(have {sorted(labels_by_seg)})"
             )
         names.setdefault(seg, []).append(name)

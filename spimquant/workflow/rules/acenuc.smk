@@ -2,11 +2,11 @@
 
 --seg_method STAIN=acenuc: fine-tuned ACE probability (saved) -> p >= 0.5 mask.
 --object_method STAIN=daepeaks: centre DAE on that probability -> one row per
-nucleus. Both run only inside the analysis mask (brain, --acenuc_regions,
---acenuc_exclude_regions). See scripts/acenuc.py, daepeaks.py, acenuc_mask.py.
+nucleus. Both run only inside the stain's inference mask (the brain mask, or
+the regions of --inference_regions / --inference_exclude_regions; see
+inference_mask.smk). See scripts/acenuc.py, daepeaks.py.
 """
 
-from acenuc_mask import effective_regions, segs_needed
 from seg_plan import SegPlanError, resolve_stain_models
 
 acenuc_stains = seg_plan.stains_using("acenuc")
@@ -40,22 +40,6 @@ acenuc_level_label = (
     + "um"
 )
 
-# The analysis mask's regions, after the defaults and the "none" keyword.
-acenuc_include, acenuc_exclude = effective_regions(
-    config.get("acenuc_regions"),
-    config.get("acenuc_exclude_regions"),
-    config.get("acenuc_default_exclude_regions") or [],
-)
-acenuc_region_segs = segs_needed(
-    acenuc_include, acenuc_exclude, config["acenuc_regions_seg"]
-)
-if acenuc_stains:
-    print(
-        f"acenuc analysis mask: brain"
-        + (f" AND {acenuc_include}" if acenuc_include else "")
-        + (f" AND NOT {acenuc_exclude}" if acenuc_exclude else "")
-    )
-
 acenuc_stain_regex = "|".join(acenuc_stains) or "^$"
 daepeaks_stain_regex = "|".join(daepeaks_stains) or "^$"
 
@@ -77,15 +61,6 @@ def daepeaks_model_input(wildcards):
     return storage(path) if "://" in path else path
 
 
-acenuc_mask_path = bids(
-    root=root,
-    datatype="micr",
-    level=config["correction_level"],
-    desc="acenucroi",
-    suffix="mask.nii.gz",
-    **inputs["spim"].wildcards,
-)
-
 acenuc_probseg_kwargs = dict(
     root=root,
     datatype="seg",
@@ -96,103 +71,6 @@ acenuc_probseg_kwargs = dict(
     **inputs["spim"].wildcards,
 )
 
-acenuc_coverage_path = bids(
-    root=root,
-    datatype="tabular",
-    seg="{seg}",
-    from_="{template}",
-    desc="acenucroi",
-    suffix="coverage.tsv",
-    **inputs["spim"].wildcards,
-)
-
-
-def _parc_dseg(seg):
-    return bids(
-        root=root,
-        datatype="parc",
-        seg=seg,
-        level=config["registration_level"],
-        from_=config["template"],
-        suffix="dseg.nii.gz",
-        **inputs["spim"].wildcards,
-    )
-
-
-rule make_acenuc_mask:
-    """The acenuc analysis mask: brain AND included regions (grown by
-    acenuc_region_margin_um) AND NOT excluded regions, on the brain mask's grid.
-
-    The regions come from the registered atlas segmentations they name
-    ([SEG:]NAME); with no regions it is the brain mask, and the GPU steps do
-    not wait for registration.
-    """
-    input:
-        brain=bids(
-            root=root,
-            datatype="micr",
-            stain=stain_for_reg,
-            level=config["correction_level"],
-            desc="brain",
-            suffix="mask.nii.gz",
-            **inputs["spim"].wildcards,
-        ),
-        dsegs=[_parc_dseg(s) for s in acenuc_region_segs],
-        tsvs=[
-            bids(root=root, template=config["template"], seg=s, suffix="dseg.tsv")
-            for s in acenuc_region_segs
-        ],
-    output:
-        mask=acenuc_mask_path,
-        json=bids(
-            root=root,
-            datatype="micr",
-            level=config["correction_level"],
-            desc="acenucroi",
-            suffix="mask.json",
-            **inputs["spim"].wildcards,
-        ),
-    threads: 1
-    resources:
-        mem_mb=16000,
-        runtime=15,
-    params:
-        segs=acenuc_region_segs,
-        default_seg=config["acenuc_regions_seg"],
-        include=acenuc_include,
-        exclude=acenuc_exclude,
-        margin_um=config["acenuc_region_margin_um"],
-        mode="mask",
-    script:
-        "../scripts/acenuc_mask.py"
-
-
-rule acenuc_region_coverage:
-    """Fraction of each region of one atlas inside the acenuc analysis mask, so
-    that regions not analysed are NA (not 0) in the acenuc per-region tables."""
-    input:
-        mask=acenuc_mask_path,
-        dseg=bids(
-            root=root,
-            datatype="parc",
-            seg="{seg}",
-            level=config["registration_level"],
-            from_="{template}",
-            suffix="dseg.nii.gz",
-            **inputs["spim"].wildcards,
-        ),
-        label_tsv=bids(root=root, template="{template}", seg="{seg}", suffix="dseg.tsv"),
-    output:
-        tsv=acenuc_coverage_path,
-    threads: 1
-    resources:
-        mem_mb=16000,
-        runtime=15,
-    params:
-        mode="coverage",
-    script:
-        "../scripts/acenuc_mask.py"
-
 
 rule run_acenuc:
     """Nucleus probability with the stain's fine-tuned ACE ensemble.
@@ -201,15 +79,15 @@ rule run_acenuc:
     a pyramid level), on RAW intensities: the models were trained on data that
     was not bias-field corrected, each 512^3 block scaled by its own core's
     0.05 / 99.95 percentiles. Runs through the shared tiled-inference engine:
-    blocks and tiles with no voxel of the analysis mask are skipped, and the
-    probability is 0 outside it. Writes round(100 p) as uint8.
+    blocks and tiles with no voxel of the stain's inference mask are skipped,
+    and the probability is 0 outside it. Writes round(100 p) as uint8.
     """
     input:
         spim=spim_input,
         spim_json=spim_json_input,
         ace_unet=acenuc_model_input("unet"),
         ace_unetr=acenuc_model_input("unetr"),
-        mask=acenuc_mask_path,
+        mask=inference_mask_input,
     output:
         probseg=bids_oz_out(**acenuc_probseg_kwargs),
     wildcard_constraints:
@@ -281,12 +159,13 @@ rule binarize_acenuc:
 
 rule run_daepeaks:
     """Nuclei as the peaks of the stain's centre DAE run on the acenuc probability
-    (--object_method daepeaks): one row per nucleus, only inside the analysis
-    mask. Re-runs without re-running ACE when the DAE or its readout changes."""
+    (--object_method daepeaks): one row per nucleus, only inside the stain's
+    inference mask. Re-runs without re-running ACE when the DAE or its readout changes.
+    """
     input:
         probseg=bids_oz_in(**acenuc_probseg_kwargs),
         centre_dae=daepeaks_model_input,
-        mask=acenuc_mask_path,
+        mask=inference_mask_input,
     output:
         # kept (unlike the generic object tables): one row per nucleus in
         # subject space is this method's main product

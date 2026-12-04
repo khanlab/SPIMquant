@@ -1,4 +1,4 @@
-"""acenuc (mask method), daepeaks (object method), their analysis mask, and the
+"""acenuc (mask method), daepeaks (object method), the per-stain inference mask, and the
 tiled-inference engine's block-level hooks they use.
 
 Model tests use stand-in networks, so no weights are needed; they need torch
@@ -33,14 +33,14 @@ def scripts():
     # import zarrnii_compat from it.
     sys.path.insert(0, str(SCRIPTS_DIR))
     import acenuc
-    import acenuc_mask
     import daepeaks
+    import inference_mask
     import seg_plan
     import tiled_inference
 
     yield dict(
         acenuc=acenuc,
-        mask=acenuc_mask,
+        mask=inference_mask,
         dae=daepeaks,
         plan=seg_plan,
         ti=tiled_inference,
@@ -185,6 +185,36 @@ def test_effective_regions_defaults_none_and_explicit_include(scripts):
     assert eff(["coarse:CB,Isocortex"], None, default) == (["coarse:CB", "Isocortex"], ["mid:CA"])
     assert eff(["Isocortex"], ["L_Isocortex"], default) == (["Isocortex"], ["L_Isocortex"])
     assert scripts["mask"].segs_needed(["Isocortex"], ["mid:CA"], "coarse") == ["coarse", "mid"]
+
+
+def test_parse_stain_regions_named_bare_and_commas(scripts):
+    parse = scripts["mask"].parse_stain_regions
+    assert parse(None) == ({}, [])
+    by, bare = parse(["NeuN=Isocortex,mid:CA", "Olfactory areas", "NeuN=mid:DG"])
+    assert by == {"NeuN": ["Isocortex", "mid:CA", "mid:DG"]}
+    assert bare == ["Olfactory areas"]
+
+
+def test_stain_regions_defaults_per_stain(scripts):
+    sr = scripts["mask"].stain_regions
+    defaults = {"NeuN": ["mid:CA", "coarse:CB"]}
+    # no options: only NeuN has (its default) exclusions
+    assert sr("NeuN", None, None, defaults) == ([], ["mid:CA", "coarse:CB"])
+    assert sr("abeta", None, None, defaults) == ([], [])
+    # an exclusion for another stain leaves NeuN's defaults; stain names ignore case
+    assert sr("neun", None, ["abeta=coarse:CB"], defaults) == ([], ["mid:CA", "coarse:CB"])
+    assert sr("abeta", None, ["abeta=coarse:CB"], defaults) == ([], ["coarse:CB"])
+    # a bare exclusion applies to stains not named, replacing their defaults
+    assert sr("NeuN", None, ["coarse:CB"], defaults) == ([], ["coarse:CB"])
+    # STAIN=none clears; an include of a default-excluded region wins
+    assert sr("NeuN", None, ["NeuN=none"], defaults) == ([], [])
+    assert sr("NeuN", ["NeuN=Isocortex,mid:CA"], None, defaults) == (
+        ["Isocortex", "mid:CA"],
+        ["coarse:CB"],
+    )
+    # bare include for every stain not named; a stain's own entry wins
+    assert sr("Iba1", ["Isocortex", "NeuN=mid:DG"], None, {})[0] == ["Isocortex"]
+    assert sr("NeuN", ["Isocortex", "NeuN=mid:DG"], None, {})[0] == ["mid:DG"]
 
 
 def test_resolve_regions_hemispheres_atlases_and_errors(scripts):
