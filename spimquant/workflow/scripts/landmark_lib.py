@@ -131,6 +131,32 @@ class Warp:
         return np.all((v >= -0.5) & (v <= self._shape - 0.5), axis=1)
 
 
+class Chain:
+    """Several point maps applied one after the other (warps that were not composed)."""
+
+    def __init__(self, maps):
+        self.maps = list(maps)
+
+    def __call__(self, pts):
+        pts = np.atleast_2d(np.asarray(pts, float))
+        for m in self.maps:
+            pts = m(pts)
+        return pts
+
+    def inside(self, pts):
+        """True where a point is within the field of every step."""
+        pts = np.atleast_2d(np.asarray(pts, float))
+        ok = np.ones(len(pts), bool)
+        for m in self.maps:
+            ok &= m.inside(pts)
+            pts = m(pts)
+        return ok
+
+
+def load_chain(paths):
+    return Chain([Warp(p) for p in ([paths] if isinstance(paths, str) else paths)])
+
+
 # ---- scoring -----------------------------------------------------------------------------------
 
 #: landmark kinds scored in this version; others are mapped and reported only
@@ -240,3 +266,136 @@ def summarize(tre):
     if len(tre):
         out["inverse_residual_um_median"] = float(np.median(tre["inverse_residual_um"]))
     return out
+
+
+def score_pairs(mri, spim, mri_world, spim_world, mri2spim, spim2mri):
+    """Direct MRI-SPIM error of the landmarks placed on both scans of a brain.
+
+    mri, spim: placements; *_world: voxel index -> world mm of each image;
+    mri2spim, spim2mri: point maps. Returns, per (landmark, click) of `mri`, the
+    distance in SPIM space (MRI point mapped to the SPIM scan) and in MRI space.
+    """
+    key = ["landmark", "click"]
+    m = mri.drop_duplicates(key).set_index(key)
+    s = spim.drop_duplicates(key).set_index(key)
+    both = m.index.intersection(s.index)
+    if not len(both):
+        return pd.DataFrame(columns=key + ["mri_spim_um", "spim_mri_um"])
+    pm = mri_world(m.loc[both, ["x0", "y0", "z0"]].to_numpy())
+    ps = spim_world(s.loc[both, ["x0", "y0", "z0"]].to_numpy())
+    out = both.to_frame(index=False)
+    out["mri_spim_um"] = 1000 * np.linalg.norm(mri2spim(pm) - ps, axis=1)
+    out["spim_mri_um"] = 1000 * np.linalg.norm(spim2mri(ps) - pm, axis=1)
+    return out
+
+
+# ---- tables of several scans, raters and methods --------------------------------------------
+
+#: entities that identify a scan, as columns of the TRE tables
+SCAN_COLUMNS = ("subject", "session", "sample", "acq", "acquisition")
+#: what identifies one click across methods
+CLICK_KEY = ["scan", "modality", "rater", "landmark", "click"]
+#: error columns: name -> (label, modalities it exists for)
+ERRORS = {
+    "tre_template_um": "template space",
+    "tre_subject_um": "subject space",
+    "mri_spim_um": "MRI to SPIM",
+}
+
+
+def read_tre(path):
+    """A *_tre.tsv table with numbers and booleans parsed, and a `scan` column."""
+    df = pd.read_csv(path, sep="\t", dtype=str)
+    for c in df.columns:
+        if c.endswith(("_um", "_mm")) or c in ("x0", "y0", "z0"):
+            df[c] = pd.to_numeric(df[c], errors="coerce")
+        elif c in ("scored", "in_protocol", "inside_sub2tpl", "inside_tpl2sub"):
+            df[c] = df[c] == "True"
+    if "modality" not in df:
+        mri = os.path.basename(str(path)).endswith("_mritre.tsv")
+        df["modality"] = "MRI" if mri else "SPIM"
+    cols = [c for c in SCAN_COLUMNS if c in df]
+    df["scan"] = df[cols].fillna("").agg("_".join, axis=1) if len(df) and cols else ""
+    return df
+
+
+def drop_moved_clicks(df):
+    """Drop clicks whose placement differs between methods: they can't be compared.
+
+    Returns the table and the (scan, modality, rater, landmark, click) dropped.
+    """
+    pos = df.groupby(CLICK_KEY)[["x0", "y0", "z0"]].agg(lambda v: v.max() - v.min())
+    moved = pos.index[(pos > 0.011).any(axis=1)]  # tables keep two decimals
+    keep = ~pd.MultiIndex.from_frame(df[CLICK_KEY]).isin(moved)
+    return df[keep], list(moved)
+
+
+def compare_methods(df, reference, value="tre_template_um", n_boot=2000, seed=0):
+    """Errors of several registration methods on the same clicks.
+
+    df: scored rows of every method (a `method` column). Only clicks that every
+    method has are used, so that a method cannot look better by missing the hard
+    ones. Returns a table per method: n clicks and scans used, median, 90th
+    percentile, the mean over scans of the scan medians, and the paired
+    difference to `reference` (the median over scans of each scan's median
+    difference) with a 95 % bootstrap interval that resamples scans: clicks of
+    one scan share its registration, so they are not independent.
+    """
+    wide = df.pivot_table(index=CLICK_KEY, columns="method", values=value, dropna=False)
+    wide = wide.loc[:, wide.notna().any()]
+    common = wide.dropna()
+    rows = []
+    if not len(common) or reference not in common:
+        return pd.DataFrame(), common
+    scans = common.index.get_level_values("scan")
+    rng = np.random.default_rng(seed)
+    for m in common.columns:
+        v = common[m]
+        per_scan = (v - common[reference]).groupby(scans).median().to_numpy()
+        lo = hi = np.nan
+        if m != reference and len(per_scan) > 1:
+            b = np.median(
+                rng.choice(per_scan, (n_boot, len(per_scan)), replace=True), axis=1
+            )
+            lo, hi = np.percentile(b, [2.5, 97.5])
+        rows.append(
+            dict(
+                method=m,
+                n_scans=scans.nunique(),
+                n_clicks=len(v),
+                n_missing=int(wide[m].isna().sum()),
+                median=v.median(),
+                q90=np.percentile(v, 90),
+                mean_scan_median=v.groupby(scans).median().mean(),
+                diff=0.0 if m == reference else float(np.median(per_scan)),
+                diff_lo=lo,
+                diff_hi=hi,
+                scans_better=int((per_scan < 0).sum()),
+            )
+        )
+    return pd.DataFrame(rows).sort_values("median").reset_index(drop=True), common
+
+
+def find_tables(folder):
+    """TRE tables of a SPIMquant output: [(path, method or None)].
+
+    The method is named by reg- for the tables of the tune_reg level; the
+    others are of the run's own registration method.
+    """
+    import glob
+
+    out = []
+    for p in sorted(
+        glob.glob(
+            os.path.join(folder, "sub-*", "**", "landmarks", "*tre.tsv"), recursive=True
+        )
+    ):
+        if re.search(r"_(mri)?tre\.tsv$", p):
+            m = re.search(r"_reg-([A-Za-z0-9]+)_", os.path.basename(p))
+            out.append((p, m.group(1) if m else None))
+    return out
+
+
+def summary_path(tre_path):
+    """The JSON summary written with a TRE table."""
+    return re.sub(r"tre\.tsv$", "tresummary.json", str(tre_path))

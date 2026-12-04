@@ -90,6 +90,11 @@ inputs = generate_inputs(
         + (["spim_aux"] if config["aux_spim"] else [])
         + (["mri"] if config["register_to_mri"] else [])
         + (["landmarks"] if config.get("landmarks_dir") else [])
+        + (
+            ["landmarks_mri"]
+            if config.get("landmarks_dir") and config["register_to_mri"]
+            else []
+        )
     ),
     participant_filter=config.get("participant_filter"),
 )

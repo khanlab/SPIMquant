@@ -34,6 +34,27 @@ landmarks/
   `ses-`, `sample-`, `acq-`); a file that matches no scan or several is skipped
   with a warning. Scans without landmarks are not affected.
 
+## Landmarks placed on the MRI
+
+With `--register_to_mri`, landmarks placed on the same brain's MRI are scored
+too. They go in the same dataset, in `anat/` (for example
+`sub-<label>/ses-<label>/anat/sub-<label>_ses-<label>_acq-GRE_desc-<rater>_landmarks.tsv`).
+
+- Positions are voxel indices of the MRI they were placed on. The sidecar names
+  that image in `Sources` (a file of `--filter-mri`), or gives its full path in
+  `SourceImagePath`.
+- The MRI must be of the same session as the MRI that SPIMquant registers
+  (another session is another head position); otherwise the file is skipped with
+  a warning. Choose the session with `--filter-mri session=<label>`.
+- They are scored on every SPIM scan of the subject (`landmarks/*_mritre.tsv`,
+  `*_mrilandmarks.html`):
+  - **against the template**: through the MRI-to-SPIM warp, then the
+    SPIM-to-template warp, so the error holds both registrations;
+  - **against the SPIM landmarks**: where the same rater placed the same landmark
+    on the SPIM scan too, `mri_spim_um` is the distance between the MRI
+    placement mapped to the SPIM scan and the SPIM placement. This tests the
+    MRI-to-SPIM registration alone.
+
 ## Running
 
 ```bash
@@ -49,6 +70,52 @@ spimquant BIDS OUT participant --landmarks_dir LANDMARKS \
   --reuse_derivatives EARLIER_OUT --reuse_outputs transforms brainmask \
   --until landmark_report_subject
 ```
+
+## Comparing registration methods and settings
+
+**Methods in one run.** The `tune_reg` level registers every scan with each
+method of `--registration_tune_methods`. With `--landmarks_dir` it also scores
+each one (`landmarks/*_reg-<method>_desc-<rater>_tre.tsv`) and compares them in
+`group/landmarks/landmarks_methods.html`:
+
+```bash
+spimquant BIDS OUT tune_reg --landmarks_dir LANDMARKS \
+  --registration_tune_methods greedy greedySharp ants fireants
+```
+
+With `--via-template`, the methods register to the via template and are
+scored through its warps to `--template`. With `--reg-cohort-template`, the
+cohort-template warps (`viacohort`) are scored alongside.
+
+**Separate runs.** Anything that needs its own run, such as another
+`--template` route (`--via-template`, `--reg-cohort-template`), another
+`--registration_level` or other registration settings, is compared at the group
+level: name each earlier output folder with `--landmarks_compare`.
+
+```bash
+spimquant BIDS OUT group --landmarks_dir LANDMARKS \
+  --landmarks_compare viaIba1=OUT_VIA cohort=OUT_COHORT
+```
+
+This writes `group/landmarks/landmarks_compare.html`, with this run as the
+reference. Each folder must have been scored with the same landmarks (its
+participant or `tune_reg` level run with `--landmarks_dir`); tables from its
+`tune_reg` level appear as `NAME:<method>`.
+
+How the reports compare:
+- Every method is scored on the **same clicks**. A click that any method lacks
+  (for example a scan one run did not include) is left out for all, and counted.
+  Clicks placed at different positions in different runs are left out too.
+- **Difference** is the method minus the reference on the same clicks: the
+  median over scans of each scan's median difference (negative means the method
+  is better). The 95 % interval resamples scans, because the clicks of one scan
+  share its registration and are not independent. With fewer than five scans the
+  report says the differences are only hints.
+- Template-space and subject-space errors are reported separately, and MRI
+  landmarks separately from SPIM ones. The direct MRI-to-SPIM error depends only
+  on the MRI registration.
+- Each method's settings (preset, template route, registration level, stains)
+  are recorded in its `*tresummary.json` and listed in the report.
 
 ## What is computed
 
@@ -77,7 +144,7 @@ landmark, crops of the registration image at the placement (with the template
 point mapped to the scan) and of the template at the template point (with the
 placement mapped to the template).
 
-The group report (`group/landmarks/landmarks.html`, all rows in
+The group report (`group/landmarks/landmarks.html`, with a part each for SPIM and MRI landmarks, all rows in
 `group/landmarks/landmarks_tre.tsv`) has the TRE per landmark across scans with
 its median bias (`dR`, `dA`, `dS`), a map of the median TRE per landmark on the
 template, the TRE per scan and rater, and, where a scan has several raters or

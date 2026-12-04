@@ -28,7 +28,11 @@ scan = "_".join(
     f"{TAGS.get(k, k)}-{v}" for k, v in snakemake.wildcards.items() if k != "rater"
 )
 
+mri = summ.get("modality") == "MRI"
+image = "MRI" if mri else "scan"
 facts = [
+    ("image", "MRI" if mri else "SPIM"),
+    ("registration", summ.get("method")),
     ("rater", snakemake.wildcards.rater),
     ("protocol", summ.get("protocol")),
     ("template", summ.get("template")),
@@ -41,6 +45,10 @@ for space in ("template", "subject"):
             (f"TRE {space}", f"median {st['median']:.0f} µm, 90 % {st['q90']:.0f} µm")
         )
 
+ms = summ.get("mri_spim")
+if ms:
+    facts.append(("MRI to SPIM", f"median {ms['median']:.0f} µm ({ms['n']} points)"))
+
 body = [
     '<section><h2>Summary</h2><p class="lm-note">TRE in template space: the placement mapped to the '
     "template with this scan's registration, against the protocol's template point. In subject space: the "
@@ -48,6 +56,13 @@ body = [
     f"Mapping there and back moves a point by {summ.get('inverse_residual_um_median', float('nan')):.1f} µm "
     "(median): the warps' inverse consistency, a floor for both numbers.</p>"
 ]
+if mri:
+    body.append(
+        '<p class="lm-note">These landmarks were placed on the MRI. They reach the template through the '
+        "MRI-to-SPIM and then the SPIM-to-template registration, so the errors here hold both. 'Subject space' "
+        "is the MRI. mri_spim_um: the MRI placement mapped to the SPIM scan, against the same landmark placed "
+        "there; it tests the MRI-to-SPIM registration alone.</p>"
+    )
 if summ.get("not_in_protocol"):
     body.append(
         f'<p class="lm-note">Not in the protocol (not scored): {H.esc(", ".join(summ["not_in_protocol"]))}</p>'
@@ -71,7 +86,8 @@ if len(s):
                 "dA_um",
                 "dS_um",
                 "inverse_residual_um",
-            ],
+            ]
+            + (["mri_spim_um"] if "mri_spim_um" in s else []),
             fmt={
                 c: "{:.0f}"
                 for c in [
@@ -80,6 +96,7 @@ if len(s):
                     "dR_um",
                     "dA_um",
                     "dS_um",
+                    "mri_spim_um",
                 ]
             }
             | {"inverse_residual_um": "{:.1f}"},
@@ -124,7 +141,7 @@ if len(s):
             ref,
             placed,
             [(placed, "lime", "placed"), (mapped_sub, "magenta", "template")],
-            title="scan",
+            title=image,
         )
         b = H.crops(
             tpl,
@@ -146,7 +163,7 @@ if len(s):
 with open(snakemake.output.html, "w") as f:
     f.write(
         H.page(
-            f"Landmarks: {scan}",
+            f"Landmarks{' (MRI)' if mri else ''}: {scan}",
             "SPIMquant landmark TRE",
             facts,
             "".join(body),

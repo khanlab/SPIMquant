@@ -100,6 +100,20 @@ pybids_inputs:
       - sample
       - acquisition
       - desc
+  # The same for landmarks placed on the MRI of the same brains, used with
+  # --register_to_mri: voxel indices of the MRI named by the sidecar.
+  landmarks_mri:
+    filters:
+      suffix: 'landmarks'
+      extension: '.tsv'
+      datatype: 'anat'
+    wildcards:
+      - subject
+      - session
+      - acquisition
+      - reconstruction
+      - run
+      - desc
 
 
 # Sections of --help and of the command-line reference in the docs, in this
@@ -750,13 +764,20 @@ parse_args:
 
   --landmarks_dir:
     group: "LANDMARKS"
-    help: "BIDS derivatives dataset of manual landmarks placed on the SPIM scans (sub-*/[ses-*/]micr/*_desc-<rater>_landmarks.tsv with JSON sidecars, and the template protocols in tpl-<template>/). For every scan with landmarks, the participant level writes the target registration error (TRE) of the scan's registration to --template, in template and subject space (landmarks/), and a report; the group level adds a report of all subjects (group/landmarks/). Scans without landmarks are not affected. (default: %(default)s)"
+    help: "BIDS derivatives dataset of manual landmarks placed on the SPIM scans (sub-*/[ses-*/]micr/*_desc-<rater>_landmarks.tsv with JSON sidecars, and the template protocols in tpl-<template>/). For every scan with landmarks, the participant level writes the target registration error (TRE) of the scan's registration to --template, in template and subject space (landmarks/), and a report; the group level adds a report of all subjects (group/landmarks/), and the tune_reg level scores every method of --registration_tune_methods and compares them. With --register_to_mri, landmarks placed on the MRI (sub-*/[ses-*/]anat/) are scored too. Scans without landmarks are not affected. (default: %(default)s)"
     type: Path
     default: null
 
   --landmarks_raters:
     group: "LANDMARKS"
     help: "Use only the landmarks of these raters (the desc entity of the *_landmarks.tsv files; default: all)"
+    nargs: '+'
+    default: null
+
+  --landmarks_compare:
+    group: "LANDMARKS"
+    help: "group analysis level: compare this run's landmark errors with those of other SPIMquant outputs, e.g. made with another --registration_method, --via-template, --reg-cohort-template or --registration_level. Each is NAME=PATH, with PATH an output folder whose participant (or tune_reg) level was run with the same landmarks. Writes group/landmarks/landmarks_compare.html. (default: %(default)s)"
+    metavar: NAME=PATH
     nargs: '+'
     default: null
 
@@ -2156,6 +2177,20 @@ column_descriptions:
   off_plane_um:
     LongName: Off-plane offset
     Description: Locked-plane landmarks - offset of the mapped placement along the plane's normal (not part of the TRE).
+    Units: um
+  modality:
+    LongName: Image the landmarks were placed on
+    Description: SPIM (the lightsheet scan) or MRI (the subject's MRI, --register_to_mri).
+  method:
+    LongName: Registration method
+    Description: The registration scored (desc- of the warps; in comparisons, the run or method compared).
+  mri_spim_um:
+    LongName: MRI to SPIM error
+    Description: MRI landmarks - distance between the MRI placement mapped to the SPIM scan and the same landmark placed on the SPIM scan (MRI-to-SPIM registration only).
+    Units: um
+  spim_mri_um:
+    LongName: SPIM to MRI error
+    Description: MRI landmarks - distance between the SPIM placement mapped to the MRI and the MRI placement.
     Units: um
   inverse_residual_um:
     LongName: Inverse consistency residual

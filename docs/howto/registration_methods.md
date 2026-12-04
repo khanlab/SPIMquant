@@ -97,12 +97,19 @@ per subject, and
 `tpl-<name>_stain-<stain>_from-<template>_to-<name>_desc-tune_regqc.html` for the
 cohort template. Limit the subjects when tuning: every subject runs every method.
 The metrics flag problems such as folding, but do not rank methods, since no metric
-compares well across image contrasts. Pick by eye, then pass the method to
-`--registration_method` or `--cohort-template-reg-method`.
+compares well across image contrasts. Manual landmarks do rank them: with
+`--landmarks_dir`, `tune_reg` also measures each method's error on them (see below).
+Pick, then pass the method to `--registration_method` or
+`--cohort-template-reg-method`.
 
 The reports resample from the kept composite warps, so writing one again does not
 repeat the registrations. The QC report of a single method also shows its affine
 stage, which does need that registration's temporary outputs.
+
+With `--landmarks_dir`, the `tune_reg` level also writes
+`group/landmarks/landmarks_methods.html`: each method's error on the manual
+landmarks, compared on the same points. See [Landmark registration
+accuracy](landmarks.md#comparing-registration-methods-and-settings).
 
 ## Outputs
 
