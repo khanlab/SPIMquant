@@ -11,7 +11,9 @@ config the prior dataset was made with (its config/snakebids.yml, which holds
 the resolved config of the latest run on that dataset). If any differ, or the
 prior config lacks one, that group of outputs is not reused.
 
-Keys with a dot are nested (``models.vesselfm`` is config["models"]["vesselfm"]).
+Keys with a dot are nested (``models.vesselfm.url`` is
+config["models"]["vesselfm"]["url"]). A model given as a bare URL string, as
+in configs written before models had a role, counts as its ``url``.
 """
 
 import os
@@ -28,7 +30,7 @@ _CORRECTION = [
 
 _LANTERN_INFERENCE = [
     "lantern_config",
-    "models.lantern",
+    "models.lantern.url",
     "plaque_level",
     "plaque_iso_res",
     "plaque_n_folds",
@@ -65,7 +67,7 @@ REUSE_SETTINGS = {
     ],
     # vesselFM mask and everything made from it
     "vessels": [
-        "models.vesselfm",
+        "models.vesselfm.url",
         "vessel_tile",
         "vessel_stride",
         "vessel_merge_mode",
@@ -122,7 +124,10 @@ def parse_reuse_outputs(items, default_root):
 def get_setting(cfg, key):
     """Value of a (dotted) key in a config dict, or MISSING."""
     value = cfg
-    for part in key.split("."):
+    parts = key.split(".")
+    for i, part in enumerate(parts):
+        if isinstance(value, str) and parts[i:] == ["url"]:
+            return value  # older configs: models.<name> was the URL itself
         if not isinstance(value, dict) or part not in value:
             return MISSING
         value = value[part]

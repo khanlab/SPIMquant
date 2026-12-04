@@ -134,3 +134,12 @@ def test_parse_reuse_outputs_errors():
     ]:
         with pytest.raises(ValueError):
             parse_reuse_outputs(items, default)
+
+
+def test_model_url_from_role_entry_and_from_older_bare_string():
+    new = {"models": {"vesselfm": {"role": "mask", "url": "https://a"}}}
+    old = {"models": {"vesselfm": "https://a"}}  # before models had a role
+    assert get_setting(new, "models.vesselfm.url") == "https://a"
+    assert get_setting(old, "models.vesselfm.url") == "https://a"
+    assert setting_differences(old, new, ["models.vesselfm.url"]) == []
+    assert get_setting({"models": {}}, "models.vesselfm.url") is MISSING

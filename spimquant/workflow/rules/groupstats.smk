@@ -9,7 +9,9 @@ Group-level outputs take the reference scans only: additional scans (--aux_spim)
 are of the same participants, so would be counted twice. The additional scans
 get their own group-level outputs instead, for each acquisition (see
 aux_group_entities), with regions their field of view covers too little of left
-out of the statistics (--aux_min_coverage).
+out of the statistics (--aux_min_coverage). The same threshold leaves out a
+stain's metrics in regions its inference mask covers too little of
+(--inference_regions, --inference_exclude_regions).
 """
 
 
@@ -80,7 +82,8 @@ rule perform_group_stats:
         ),
         within_factors=config.get("group_stats_within") or [],
         group_stats_where=config.get("group_stats_where", None),
-        # only applies to tables with a coverage column (additional scans)
+        # applies to tables with a coverage column (additional scans) or
+        # STAIN+coverage columns (stains with an inference mask)
         min_coverage=config["aux_min_coverage"],
         metric_columns=group_metric_columns,
         coloc_metric_columns=group_coloc_metric_columns,

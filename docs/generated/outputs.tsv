@@ -90,6 +90,8 @@ sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-N4brain_SPIM.nii.gz	apply_mask_to_corrected	no	participant
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-brain_mask.nii.gz	create_mask_from_gmm_and_prior	no	participant
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-dsAtropos_dseg.nii	atropos_seg	yes	participant
+sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-inferenceroi_mask.json	make_inference_mask	no	acenuc
+sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-inferenceroi_mask.nii.gz	make_inference_mask	no	acenuc
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-preAtropos_SPIM.nii.gz	pre_atropos	yes	participant
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-preAtropos_mask.nii	pre_atropos	yes	participant
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-prequantN4_SPIM.nii.gz	n4_pre_quant	no	participant
@@ -112,6 +114,7 @@ sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_desc-{seg
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_desc-{seg_method}_zprofile.png	qc_zprofile	no	participant
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_histogram.png	qc_intensity_histogram	no	participant
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_obj-{object_method}_desc-{seg_method}_objectstats.png	qc_objectstats	no	participant
+sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-acenucnomask_roimontage.png	qc_segmentation_roi_zoom	no	acenuc
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-gmm+n3k1nomask_roimontage.png	qc_segmentation_roi_zoom	no	participant
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-lanternnomask_roimontage.png	qc_segmentation_roi_zoom	no	participant
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-vesselfmnomask_vesselroimontage.png	qc_vessels_roi_zoom	no	participant
@@ -119,6 +122,7 @@ sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atla
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-{seg_method}_vesselroimontage.png	qc_vessels_roi_zoom	no	participant
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_seg-{atlas}_from-{template}_level-{level}_desc-crop_SPIM.imaris	create_imaris_crops	no	patches
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_coloccounts.nii.gz	coloc_per_voxel_template	no	participant
+sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-1p95x1p95x2p75um_desc-{seg_method}_probseg.ozx	run_acenuc	no	acenuc
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-neariso4_desc-{seg_method}_probseg.ozx	run_lantern_plaques	no	participant
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-correctedn4_SPIM.ozx	n4_biasfield	yes	participant
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-{seg_method}_fieldfrac.nii.gz	fieldfrac	no	participant
@@ -142,6 +146,7 @@ sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_r
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_regionprops.parquet	annotate_object_distances	no	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_obj-{object_method}_desc-{seg_method}_instances.json	compute_instance_regionprops	no	watershed
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_obj-{object_method}_desc-{seg_method}_regionprops.parquet	compute_filtered_regionprops	yes	participant
+sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-inferenceroi_coverage.tsv	inference_region_coverage	no	acenuc
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_level-{level}_desc-frangi_fibrestats.tsv	fibre_roi_stats	no	fibres
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_level-{level}_desc-{seg_method}_fieldfracstats.tsv	map_fieldfrac_img_to_seg_tsv	yes	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_level-{level}_obj-{object_method}_desc-{seg_method}_countstats.tsv	map_regionprops_to_atlas_rois	yes	participant

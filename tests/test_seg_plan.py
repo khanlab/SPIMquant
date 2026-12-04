@@ -203,3 +203,65 @@ def test_gpu_explicit_request_errors():
     plan = resolve(seg=["Abeta=lantern"])
     with pytest.raises(SegPlanError, match="needs a GPU"):
         apply_gpu_fallback(plan, False, FALLBACKS)
+
+
+# ----------------------------------------------------------------- models
+
+
+def test_model_roles_shipped_config_is_valid():
+    import yaml
+
+    cfg = yaml.safe_load((SCRIPTS_DIR.parents[1] / "config/snakebids.yml").read_text())
+    from seg_plan import check_model_roles
+
+    check_model_roles(cfg["models"])
+    assert cfg["models"]["acenuc"]["role"] == "mask"
+    assert cfg["models"]["daepeaks"]["role"] == "objects"
+
+
+@pytest.mark.parametrize(
+    "models, match",
+    [
+        ({"mymodel": {"url": "x"}}, "role None"),
+        ({"mymodel": "https://x"}, "role None"),
+        ({"mymodel": {"role": "seg", "url": "x"}}, "role 'seg'"),
+        ({"daepeaks": {"role": "mask"}}, "needs role 'objects'"),
+        ({"acenuc": {"role": "objects"}}, "needs role 'mask'"),
+        ({"lantern": {"role": "objects", "url": "x"}}, "needs role 'mask'"),
+    ],
+)
+def test_model_roles_rejected(models, match):
+    from seg_plan import check_model_roles
+
+    with pytest.raises(SegPlanError, match=match):
+        check_model_roles(models)
+
+
+def test_stain_models_own_then_default():
+    from seg_plan import resolve_stain_models
+
+    entry = {"role": "mask", "default": "NeuN", "stains": {"NeuN": {}, "YoPro": {}}}
+    chosen, notes = resolve_stain_models(
+        "acenuc", entry, ["NeuN", "YoPro", "Iba1"], "--seg_method {stain}=acenuc"
+    )
+    assert chosen == {"NeuN": "NeuN", "YoPro": "YoPro", "Iba1": "NeuN"}
+    assert len(notes) == 1 and "Iba1" in notes[0]
+
+
+@pytest.mark.parametrize("default", [None, "null", "none"])
+def test_stain_models_null_default_rejects_unlisted(default):
+    from seg_plan import resolve_stain_models
+
+    entry = {"default": default, "stains": {"NeuN": {}}}
+    assert resolve_stain_models("acenuc", entry, ["NeuN"], "{stain}")[0] == {
+        "NeuN": "NeuN"
+    }
+    with pytest.raises(SegPlanError, match="default is null"):
+        resolve_stain_models("acenuc", entry, ["Iba1"], "{stain}")
+
+
+def test_stain_models_default_must_exist():
+    from seg_plan import resolve_stain_models
+
+    with pytest.raises(SegPlanError, match="not in models.acenuc.stains"):
+        resolve_stain_models("acenuc", {"default": "YoPro", "stains": {"NeuN": {}}}, [], "")

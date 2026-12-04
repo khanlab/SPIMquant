@@ -16,12 +16,50 @@ import matplotlib
 
 matplotlib.use("agg")
 import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap
 from zarrnii import ZarrNii, ZarrNiiAtlas
 import nibabel as nib
 import numpy as np
 import pandas as pd
 from scipy.ndimage import zoom
 from dask_setup import get_dask_client
+
+# A panel is drawn a few hundred pixels wide, so a crop of thousands of voxels
+# is shrunk several-fold on screen; objects of a few voxels (nucleus cores,
+# puncta) then vanish in matplotlib's resampling. The mask is max-pooled to
+# about the panel's resolution first, so every object keeps at least one
+# visible pixel, and drawn in one bright colour (the top of "Reds" is a dark
+# red that barely shows on the image).
+OVERLAY_MAX_PX = 400
+OVERLAY_CMAP = ListedColormap(["red"])
+
+
+def pool_mask_for_display(mask_sl, max_px=OVERLAY_MAX_PX):
+    """Max-pool a 2D mask so its longest side is at most about `max_px` pixels."""
+    mask_sl = np.asarray(mask_sl)
+    f = int(np.ceil(max(mask_sl.shape) / max_px))
+    if f <= 1:
+        return mask_sl
+    h, w = mask_sl.shape
+    pad = ((0, (-h) % f), (0, (-w) % f))
+    m = np.pad(mask_sl, pad)
+    return m.reshape(m.shape[0] // f, f, m.shape[1] // f, f).max(axis=(1, 3))
+
+
+def draw_mask_overlay(ax, mask_sl, aspect):
+    """Mask voxels at 100 in red over the image, on the mask's own pixel extent."""
+    h, w = np.asarray(mask_sl).shape
+    pooled = pool_mask_for_display(mask_sl)
+    ax.imshow(
+        np.ma.masked_where(pooled < 100, pooled),
+        cmap=OVERLAY_CMAP,
+        alpha=0.6,
+        vmin=0,
+        vmax=100,
+        interpolation="nearest",
+        extent=(-0.5, w - 0.5, h - 0.5, -0.5),
+        aspect=aspect,
+    )
 
 
 def _estimate_global_percentiles(
@@ -176,10 +214,7 @@ def main():
         cached_slices.append((label_name, spim_sl, mask_sl))
 
         ax.imshow(spim_sl, cmap="gray")
-        mask_masked = np.ma.masked_where(mask_sl < 100, mask_sl)
-        ax.imshow(
-            mask_masked, cmap="Reds", alpha=0.6, vmin=0, vmax=100, aspect=aspect_axial
-        )
+        draw_mask_overlay(ax, mask_sl, aspect_axial)
         ax.set_title(label_name, fontsize=7, pad=2)
         ax.set_xticks([])
         ax.set_yticks([])

@@ -27,11 +27,18 @@ An adapter subclasses `tiled_inference.ModelAdapter`:
 | `tile_dtype` | no (float32) | dtype of `predict_tiles`' output.  It's kept as-is under `merge_mode="max"`; the averaging modes always merge in float32. |
 | `finalize(merged)` | no (float32 as-is) | Turn the merged `(n_out, z, y, x)` dask array into what gets stored, e.g. threshold to a mask or divide vote counts by the fold count. |
 | `describe()` | no | One line for the run log. |
+| `prepare_block(vol, inner)` | no (identity) | Block-level preprocessing before tiling: `vol` is the halo-grown block (float32 raw intensities, CPU), `inner` its core.  For models trained on statistics of a whole block rather than a tile (e.g. `acenuc`: the core's 0.05 / 99.95 percentiles). |
+| `finish_block(merged, vol, brain, inner)` | no (`merged`, no records) | Block-level postprocessing after merging: return `(stored, records)`.  `records` (e.g. detected points) go to `run_inference(..., on_records=...)` with the block's slices; `daepeaks` finds its peaks here. |
+| `store_dtype` | no | dtype of the staged block output when `finish_block` returns something other than the merged dtype (e.g. uint8). |
+
+`TilingConfig(halo_voxels=...)` sets the halo read around each block independently of the tile overlap (default `tile - stride`), and `spec["opener"]` names the `zarrnii_compat` function that opens the image (default `open_inference_array`; `open_zarrnii_downsampled` for a fixed grid reached by integer block averaging).
 
 The two adapters already in the repository are worked examples:
 
 - **`VesselFM`** in `vesselfm.py` is a single network.  It rescales each tile's 1st–99th percentile, outputs a sigmoid probability, and thresholds it after merging into a 0/100 mask.
 - **`LanternEnsemble`** in `lantern_plaques.py` is a multi-fold ensemble with any number of folds, one shared encoder pass per batch, and per-tile conditioning statistics.  Its `predict_tiles` returns uint8 vote counts and `finalize` divides by the number of folds.
+- **`AceNuc`** in `acenuc.py` normalises per block (`prepare_block`), runs two models with different window sizes inside each tile, and stores uint8 probabilities on a fixed grid (`opener`, `halo_voxels`).
+- **`DaePeaks`** in `daepeaks.py` runs on another model's saved output and returns detected points per block (`finish_block`, `on_records`) instead of a stored image.
 
 ## Step by step
 
@@ -55,11 +62,13 @@ Copy [`docs/howto/templates/tiled_model.smk`](templates/tiled_model.smk) into a 
 - `import_mymodel_model` downloads the weights once into `resources/models/`, so inference jobs never touch the network.
 - `run_mymodel` runs the script.  Keep `tasks_per_gpu=0`: without it the SLURM executor asks for one task per GPU, and `srun` launches the whole job once per GPU.
 
-Add the weights URL and the tiling options to `spimquant/config/snakebids.yml`:
+Add the model (its `role` and weights URL) and the tiling options to `spimquant/config/snakebids.yml`.  `role` is `mask` for a model that writes a stain's probability or mask (a `--seg_method`) and `objects` for one that turns that into instances or centres (an `--object_method`); the start-up check rejects a model used in the other role:
 
 ```yaml
 models:
-  mymodel: https://huggingface.co/<org>/<repo>/resolve/main/<file>.pt
+  mymodel:
+    role: mask           # mask (a mask method) or objects (an object method)
+    url: https://huggingface.co/<org>/<repo>/resolve/main/<file>.pt
 
 mymodel_tile: 128        # the patch size the model was trained on
 mymodel_stride: 64       # overlap is tile - stride; also the halo per block
@@ -97,6 +106,34 @@ There are two ways to do this:
     ```
 
     The log prints the block plan (`N of M blocks touch brain`), progress with an ETA per block, and the tiles run versus skipped.
+
+## Reading a downsampled grid block by block
+
+A model trained on a downsampled grid (e.g. `acenuc`: Imaris level 0 averaged 2 × 2 in x–y) can read it in two ways. Both use the same zarrnii averaging (`downsample`, i.e. ome-zarr-py `local_mean`) and give **identical voxels**. They differ only in how much has to be read:
+
+- **Average the whole level, then cut out each block**: `load_near_isotropic`, or `ZarrNii.downsample` on the whole image.
+- **Cut out each block, then average only that crop**: `zarrnii_compat.open_zarrnii_downsampled`, selected with `spec["opener"]`.
+
+**Why the order matters.** An image file is stored in pieces (chunks), and a piece is always read whole, even when only part of it is needed. After averaging a whole level, zarrnii regroups the result into pieces of the *input's* chunk size, counted in averaged voxels, so each piece covers twice the input's width per averaged axis. A block whose edges fall inside those bigger pieces has to read them whole.
+
+**Example along one axis.** The file stores pieces of 4 voxels (`[0–3] [4–7] [8–11] [12–15]`), the grid averages pairs of voxels, and a block needs voxels 6–13:
+
+| | Pieces read | Voxels read |
+|---|---|---|
+| Cut, then average | `[4–7] [8–11] [12–15]` | 12 |
+| Average, then cut (averaged pieces cover 8 voxels each) | `[0–7] [8–15]` | 16 |
+
+Both produce the same 4 averaged values.
+
+**On real data** (M11, Imaris level 0 stored in 32 × 128 × 128 chunks, a 512³ block plus a 32-voxel halo), the block edges fall inside the bigger pieces in both x and y:
+- cutting first reads 10 × 10 stored chunks per slab, **1.89 GB per block**;
+- averaging first reads 12 × 12, **2.72 GB per block (+44 %)**, about 30 s more per block from NFS.
+
+The block start is always a multiple of the averaging factor, so the pairs averaged are the same either way.
+
+**Why zarrnii averages this way.** `downsample` is built for whole-image use (writing a pyramid), where everything is read anyway and even, input-sized chunks are what gets written; random access by block is not what it was designed for.
+
+**When it matters.** Only when the grid needs averaging. A model that runs on a pyramid level as is (e.g. LANTERN at 4 µm on Imaris data, read from level 1 unchanged) reads no extra data. A zarrnii option keeping the averaged chunks at "input chunk ÷ factor" would remove the difference for both ways.
 
 ## Tuning
 

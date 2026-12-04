@@ -129,9 +129,27 @@ def fieldfracstats_path(stain, desc, **kwargs):
     )
 
 
+def inference_coverage_input(wildcards):
+    """For a stain with --inference_regions / --inference_exclude_regions and a
+    seg method that ran inside them (a tiled-inference model): the fraction of
+    each region inside its inference mask."""
+    if wildcards.stain not in inference_regions:
+        return []
+    if wildcards.desc not in _TILED_SEG_METHODS:
+        return []
+    return inference_coverage_path.format(**wildcards)
+
+
 rule merge_into_segstats_tsv:
-    """Per-region statistics of one stain and one (seg method, object method)."""
+    """Per-region statistics of one stain and one (seg method, object method).
+
+    For a stain whose model ran inside an inference mask (--inference_regions,
+    --inference_exclude_regions), a coverage column gives the fraction of each
+    region inside it; the group statistics leave out regions below
+    --aux_min_coverage.
+    """
     input:
+        inference_coverage_tsv=inference_coverage_input,
         regionprops_tsv=rules.map_regionprops_to_atlas_rois.output.regionprops_tsv,
         counts_tsv=rules.map_regionprops_to_atlas_rois.output.counts_tsv,
         fieldfrac_tsv=bids(

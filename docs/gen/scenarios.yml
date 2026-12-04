@@ -8,6 +8,9 @@
 # `label` and `flags` are shown in the docs: the outputs reference says which
 # options produce the files that the default run does not.
 #
+# `prepare` (optional) is a bash script run in a copy of the dataset before the
+# dry run; `{bids}` in `args` is that copy's path.
+#
 # To document a new optional output: add a scenario that turns it on, run
 # `pixi run docs-introspect`, and describe any new suffix in
 # docs/gen/descriptions.yml (`pixi run -e docs docs-check` lists them).
@@ -19,11 +22,11 @@ placeholders:
   contrast: [treatment+controlvsdrug, treatment+drugvscontrol]
   sample: [brain]
   acq: [downsampled]
-  stain: [AutoF, abeta, Abeta, Iba1, CD31, YoPro]
+  stain: [AutoF, abeta, Abeta, Iba1, CD31, YoPro, NeuN]
   template: [ABAv3, MouseIn, YoPro99]
   atlas: [all, coarse, mid, fine, roi22, roi82, roi198]
-  seg_method: [gmm+n3k1, lantern, vesselfm]
-  object_method: [components, watershed]
+  seg_method: [gmm+n3k1, lantern, vesselfm, acenuc]
+  object_method: [components, watershed, daepeaks]
   level: ["0", "1", "2", "3", "4", "5", "6"]
 
 scenarios:
@@ -73,6 +76,28 @@ scenarios:
     rulegraph: false
     args: [--gpu, "yes", --sample_staining, AutoF, abeta, Iba1, CD31,
            --object_method, Iba1=watershed]
+
+  - name: acenuc
+    label: Nuclei (acenuc + daepeaks)
+    flags: --seg_method NeuN=acenuc
+    rulegraph: false
+    # The acenuc / daepeaks weights are local files (until published), so the
+    # dry run gets empty stand-ins through a config file that overrides
+    # models.acenuc / models.daepeaks (a dry run never reads them).
+    prepare: |
+      mkdir -p ci_weights
+      touch ci_weights/unet.pth ci_weights/unetr.pth ci_weights/centre_dae.pt
+      cat > ci_models.yml <<EOF
+      models:
+        acenuc:
+          stains:
+            NeuN: {unet: $PWD/ci_weights/unet.pth, unetr: $PWD/ci_weights/unetr.pth}
+        daepeaks:
+          stains:
+            NeuN: $PWD/ci_weights/centre_dae.pt
+      EOF
+    args: [--gpu, "yes", --sample_staining, AutoF, NeuN, Iba1, CD31,
+           --seg_method, NeuN=acenuc, --configfile, "{bids}/ci_models.yml"]
 
   - name: patches
     label: Atlas patches
