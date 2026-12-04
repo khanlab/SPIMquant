@@ -119,6 +119,10 @@ outputs:
     subject at the registration level; in `tpl-{template}/`, the atlas
     itself.
   dseg.tsv: Label table of an atlas (`index`, `name`, `abbreviation`, colour).
+  coverage.tsv: >-
+    Fraction of each atlas region inside the acenuc analysis mask (`index`,
+    `name`, `coverage`, 0-1). Regions below `acenuc_min_coverage` are NA in
+    the acenuc region tables.
   dseg.itksnap.txt: The label table in ITK-SNAP format.
   # segmentation
   mask.ozx: >-

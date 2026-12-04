@@ -19,11 +19,11 @@ placeholders:
   contrast: [treatment+controlvsdrug, treatment+drugvscontrol]
   sample: [brain]
   acq: [downsampled]
-  stain: [AutoF, abeta, Abeta, Iba1, CD31, YoPro]
+  stain: [AutoF, abeta, Abeta, Iba1, CD31, YoPro, NeuN]
   template: [ABAv3, MouseIn, YoPro99]
   atlas: [all, coarse, mid, fine, roi22, roi82, roi198]
-  seg_method: [gmm+n3k1, lantern, vesselfm]
-  object_method: [components, watershed]
+  seg_method: [gmm+n3k1, lantern, vesselfm, acenuc]
+  object_method: [components, watershed, daepeaks]
   level: ["0", "1", "2", "3", "4", "5", "6"]
 
 scenarios:
@@ -73,6 +73,14 @@ scenarios:
     rulegraph: false
     args: [--gpu, "yes", --sample_staining, AutoF, abeta, Iba1, CD31,
            --object_method, Iba1=watershed]
+
+  - name: acenuc
+    label: Nuclei (acenuc + daepeaks)
+    flags: --seg_method NeuN=acenuc
+    rulegraph: false
+    # acenuc needs a stain with weights in acenuc_models (NeuN)
+    args: [--gpu, "yes", --sample_staining, AutoF, NeuN, Iba1, CD31,
+           --seg_method, NeuN=acenuc]
 
   - name: patches
     label: Atlas patches

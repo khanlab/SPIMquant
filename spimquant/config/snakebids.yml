@@ -96,6 +96,7 @@ parse_args_groups:
   "INTENSITY CORRECTION": "Bias-field correction before segmentation."
   "SEGMENTATION": "Which stains are segmented, how, and at which level."
   "LANTERN": "Settings of the LANTERN amyloid-beta plaque models (--seg_method lantern)."
+  "ACENUC": "Settings of the ACE nucleus models (--seg_method acenuc, --object_method daepeaks)."
   "VESSELS": "Vessel segmentation with vesselFM."
   "FIBRES": "Fibre orientation analysis."
   "MRI": "Registration to the same brain's MRI."
@@ -445,6 +446,7 @@ parse_args:
     nargs: '+'
 
   --acenuc_regions:
+    group: "ACENUC"
     help: >
       Run ``--seg_method acenuc`` (and ``daepeaks``) only in these atlas
       regions instead of the whole brain, each as ``[SEG:]NAME``: a name,
@@ -462,6 +464,7 @@ parse_args:
     default:
 
   --acenuc_exclude_regions:
+    group: "ACENUC"
     help: >
       Never run ``acenuc`` / ``daepeaks`` in these atlas regions (same
       ``[SEG:]NAME`` syntax as ``--acenuc_regions``; exact atlas boundary).

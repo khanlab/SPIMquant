@@ -82,6 +82,8 @@ sub-{subject}/fibres/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space
 sub-{subject}/fibres/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space-{template}_level-{level}_desc-frangi_odisec.nii.gz	fibre_metrics_template	no	fibres
 sub-{subject}/fibres/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space-{template}_level-{level}_desc-frangi_scale.nii.gz	fibre_metrics_template	no	fibres
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_from-{template}_desc-initaffine_mask.nii.gz	affine_transform_template_mask_to_subject	yes	participant
+sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_level-{level}_desc-acenucroi_mask.json	make_acenuc_mask	no	acenuc
+sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_level-{level}_desc-acenucroi_mask.nii.gz	make_acenuc_mask	no	acenuc
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_SPIM.nii.gz	get_downsampled_nii	no	participant
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-Atropos_dseg.nii	post_atropos	yes	participant
 sub-{subject}/micr/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-Atropos_posteriors	atropos_seg	yes	participant
@@ -112,6 +114,7 @@ sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_desc-{seg
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_desc-{seg_method}_zprofile.png	qc_zprofile	no	participant
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_histogram.png	qc_intensity_histogram	no	participant
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_obj-{object_method}_desc-{seg_method}_objectstats.png	qc_objectstats	no	participant
+sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-acenucnomask_roimontage.png	qc_segmentation_roi_zoom	no	acenuc
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-gmm+n3k1nomask_roimontage.png	qc_segmentation_roi_zoom	no	participant
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-lanternnomask_roimontage.png	qc_segmentation_roi_zoom	no	participant
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-vesselfmnomask_vesselroimontage.png	qc_vessels_roi_zoom	no	participant
@@ -119,6 +122,7 @@ sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atla
 sub-{subject}/qc/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_desc-{seg_method}_vesselroimontage.png	qc_vessels_roi_zoom	no	participant
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_seg-{atlas}_from-{template}_level-{level}_desc-crop_SPIM.imaris	create_imaris_crops	no	patches
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_coloccounts.nii.gz	coloc_per_voxel_template	no	participant
+sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-1p95x1p95x2p75um_desc-{seg_method}_probseg.ozx	run_acenuc	no	acenuc
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-neariso4_desc-{seg_method}_probseg.ozx	run_lantern_plaques	no	participant
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-correctedn4_SPIM.ozx	n4_biasfield	yes	participant
 sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_level-{level}_desc-{seg_method}_fieldfrac.nii.gz	fieldfrac	no	participant
@@ -132,6 +136,7 @@ sub-{subject}/seg/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_space-{t
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_seg-{atlas}_from-{template}_coloccountstats.tsv	map_coloc_to_atlas_rois	yes	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_seg-{atlas}_from-{template}_colocsegstats.tsv	merge_into_colocsegstats_tsv	yes	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_seg-{atlas}_from-{template}_colocstats.tsv	map_coloc_to_atlas_rois	yes	participant
+sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_seg-{atlas}_from-{template}_desc-acenucroi_coverage.tsv	acenuc_region_coverage	no	acenuc
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_seg-{atlas}_from-{template}_mergedsegstats.json	create_tabular_json_sidecar_from_tsv	no	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_seg-{atlas}_from-{template}_mergedsegstats.tsv	merge_indiv_and_coloc_segstats_tsv	no	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_coloc.json	create_tabular_json_sidecar_from_parquet	no	participant
