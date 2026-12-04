@@ -251,30 +251,7 @@ pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc --o
 - **Precision.** float32, with cuDNN TF32 on and matmul TF32 off, set explicitly. These are the settings of MIRACL's ACE container, so results stay comparable with the original ACE.
 - **Extra columns.** Each nucleus has `heat` (heatmap at the peak), `p_ace` (ACE probability there) and `nvoxels`. `nvoxels` is the p > 0.5 object holding the peak divided by the peaks in it, counted on the models' grid; it is an estimate, cut at the block halo. `volume` is `nvoxels` × that grid's voxel volume (mm³), as for the other object methods; use it, not `nvoxels`, to compare sizes across methods.
 
-**Where it runs: the analysis mask.** Both steps run only inside
-
-```
-brain mask  AND  (--acenuc_regions, grown by acenuc_region_margin_um; else the whole brain)  AND NOT  --acenuc_exclude_regions
-```
-
-- **Blocks and tiles.** Blocks and tiles with no voxel of it are skipped, the probability is 0 outside it, and nuclei outside it are dropped.
-- **Naming regions.** A region is `[SEG:]NAME`: a name, abbreviation or label index of the atlas segmentation `SEG`, default `acenuc_regions_seg` (`coarse`). Without a hemisphere prefix a name means both hemispheres; `L_` / `R_` selects one.
-- **Default exclusions.** The hippocampal region (`mid:CA`, `mid:DG`, `mid:FC`, `mid:IG`) and the cerebellum (`coarse:CB`). Their dense granule and pyramidal layers cannot be resolved into nuclei at this resolution. The entorhinal cortex and subiculum are kept: they are part of the coarse atlas's hippocampal formation but separate in `mid`.
-- **Overrides.**
-  - Naming a default-excluded region in `--acenuc_regions` includes it.
-  - An exclusion given on the command line always wins.
-  - `none` clears either list.
-- **Margins.** Included regions are grown by 100 µm so registration error does not clip nuclei at their edge. Excluded regions use the exact atlas boundary. Each nucleus is still assigned to its region by the registered atlas, so per-region counts stay correct at boundaries.
-- **Reporting.** Regions with less than `acenuc_min_coverage` (0.5) of their volume inside the mask are **NA, not 0**, in the per-stain region tables. A `coverage` column gives the analysed fraction. The mask itself, and a JSON file of the resolved labels, are in `micr/` (`desc-acenucroi`).
-
-```bash
-# isocortex only
-... --seg_method NeuN=acenuc --acenuc_regions Isocortex
-# the whole brain, nothing excluded
-... --seg_method NeuN=acenuc --acenuc_exclude_regions none
-# both hemispheres' isocortex and hippocampus, but not the left isocortex
-... --seg_method NeuN=acenuc --acenuc_regions Isocortex mid:CA mid:DG --acenuc_exclude_regions L_Isocortex
-```
+**Where it runs.** Both steps run only inside NeuN's inference mask: by default the brain without the hippocampal region (`mid:CA`, `mid:DG`, `mid:FC`, `mid:IG`) and the cerebellum (`coarse:CB`), whose dense granule and pyramidal layers cannot be resolved into nuclei at this resolution. The entorhinal cortex and subiculum are kept: they are part of the coarse atlas's hippocampal formation but separate in `mid`. Nuclei outside the mask are dropped. To change it, see [Restricting deep-learning models to atlas regions](#restricting-deep-learning-models-to-atlas-regions).
 
 **Speed.** On a whole 4× mouse brain (M11, NeuN), ACE took about 28 s per 512³ block on an L40S, about 5–6 h. Only about two thirds of the voxels in blocks that touch the brain are brain, so tile skipping and the default exclusions save part of that. Set `acenuc_n_gpus` / `daepeaks_n_gpus` for several GPUs.
 
@@ -303,6 +280,37 @@ brain mask  AND  (--acenuc_regions, grown by acenuc_region_margin_um; else the w
 - **GPU required.** Without a GPU, a default `acenuc` falls back to `gmm+n3k1` and `daepeaks` to `components` (`gpu_seg_method_fallbacks`, `gpu_object_method_fallbacks`). Asking for them on the command line without a GPU is an error.
 
 ---
+
+### Restricting deep-learning models to atlas regions
+
+Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
+
+```
+brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else the whole brain)  AND NOT  --inference_exclude_regions
+```
+
+- **Per stain.** Both options take `STAIN=REGION[,REGION...]`, or a bare `REGION[,...]` for every stain not named, as `--seg_method` does. A stain with no regions uses the plain brain mask, as before, and its models do not wait for registration. Methods that do not run a model (gmm, otsu, th, dog) ignore the regions; start-up prints a note.
+- **Blocks and tiles.** Blocks and tiles with no voxel of the mask are skipped, the models write 0 outside it, and objects outside it are dropped.
+- **Naming regions.** A region is `[SEG:]NAME`: a name, abbreviation or label index of the atlas segmentation `SEG`, default `inference_regions_seg` (`coarse`). Without a hemisphere prefix a name means both hemispheres; `L_` / `R_` selects one.
+- **Defaults.** `inference_default_exclude_regions` in the config, per stain. Only NeuN has defaults (the hippocampal region and the cerebellum; see the acenuc section above); every other stain runs on the whole brain.
+- **Overrides.**
+  - A stain named in `--inference_exclude_regions` gets that list instead of its defaults; other stains keep theirs.
+  - Naming a default-excluded region in `--inference_regions` includes it.
+  - An exclusion given on the command line always wins.
+  - `STAIN=none` clears that stain's list.
+- **Margins.** Included regions are grown by 100 µm (`inference_region_margin_um`) so registration error does not clip objects at their edge. Excluded regions use the exact atlas boundary. Each object is still assigned to its region by the registered atlas, so per-region counts stay correct at boundaries.
+- **Reporting.** Regions with less than `acenuc_min_coverage` (0.5) of their volume inside the mask are **NA, not 0**, in that stain's region tables. A `coverage` column gives the analysed fraction. The mask and a JSON file of the resolved labels are in `micr/` (`stain-<STAIN>_desc-inferenceroi_mask`).
+
+```bash
+# NeuN nuclei in the isocortex only
+... --seg_method NeuN=acenuc --inference_regions NeuN=Isocortex
+# NeuN on the whole brain, nothing excluded
+... --seg_method NeuN=acenuc --inference_exclude_regions NeuN=none
+# NeuN in both hemispheres' isocortex and hippocampus, but not the left isocortex
+... --seg_method NeuN=acenuc --inference_regions NeuN=Isocortex,mid:CA,mid:DG --inference_exclude_regions NeuN=L_Isocortex
+# plaques everywhere except the cerebellum; NeuN keeps its defaults
+... --inference_exclude_regions Abeta=coarse:CB
+```
 
 ## Post-Segmentation Cleaning
 

@@ -130,17 +130,22 @@ def fieldfracstats_path(stain, desc, **kwargs):
 
 
 def analysis_coverage_input(wildcards):
-    """acenuc only: the fraction of each region inside its analysis mask."""
-    if wildcards.desc != "acenuc":
+    """For a stain with --inference_regions / --inference_exclude_regions and a
+    seg method that ran inside them (a tiled-inference model): the fraction of
+    each region inside its inference mask."""
+    if wildcards.stain not in inference_regions:
         return []
-    return acenuc_coverage_path.format(**wildcards)
+    if wildcards.desc not in _TILED_SEG_METHODS:
+        return []
+    return inference_coverage_path.format(**wildcards)
 
 
 rule merge_into_segstats_tsv:
     """Per-region statistics of one stain and one (seg method, object method).
 
-    For acenuc, regions mostly outside its analysis mask (excluded regions, or
-    outside --acenuc_regions) are NA, with a coverage column.
+    For a stain whose model ran inside an inference mask, regions mostly
+    outside it (excluded regions, or outside --inference_regions) are NA, with
+    a coverage column.
     """
     input:
         analysis_coverage_tsv=analysis_coverage_input,
