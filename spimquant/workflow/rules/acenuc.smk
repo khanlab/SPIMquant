@@ -157,6 +157,9 @@ rule binarize_acenuc:
         "../scripts/binarize_acenuc.py"
 
 
+ruleorder: run_daepeaks > create_tabular_json_sidecar_from_parquet
+
+
 rule run_daepeaks:
     """Nuclei as the peaks of the stain's centre DAE run on the acenuc
     probability (--object_method daepeaks): one row per nucleus, only inside the
@@ -167,8 +170,6 @@ rule run_daepeaks:
         centre_dae=daepeaks_model_input,
         mask=inference_mask_input,
     output:
-        # kept (unlike the generic object tables): one row per nucleus in
-        # subject space is this method's main product
         regionprops_parquet=bids(
             root=root,
             datatype="tabular",
@@ -176,6 +177,15 @@ rule run_daepeaks:
             desc="acenuc",
             obj="daepeaks",
             suffix="regionprops.parquet",
+            **inputs["spim"].wildcards,
+        ),
+        sidecar_json=bids(
+            root=root,
+            datatype="tabular",
+            stain="{stain}",
+            desc="acenuc",
+            obj="daepeaks",
+            suffix="regionprops.json",
             **inputs["spim"].wildcards,
         ),
     wildcard_constraints:
@@ -201,5 +211,6 @@ rule run_daepeaks:
         blocks_in_flight=config["daepeaks_blocks_in_flight"],
         read_procs=config["inference_read_procs"],
         output_properties=config["regionprop_outputs"],
+        column_descriptions=config["column_descriptions"],
     script:
         "../scripts/daepeaks.py"

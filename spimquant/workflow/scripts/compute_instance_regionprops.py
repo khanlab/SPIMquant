@@ -2,25 +2,23 @@
 
 Alternative to compute_filtered_regionprops.py (connected components), for
 masks where touching objects merge into large networks.  See instances.py for
-the method.  Writes the same columns as the connected-components rule
-(centroid and voxel count, named by ``regionprop_outputs``) so everything
-downstream works unchanged, plus:
+the method.  Writes the core columns of every object table (object_table.py) plus:
 
-* ``volume`` -- in mm^3 (voxel count x voxel volume)
-* ``seed_x/y/z`` -- position of the instance's seed (peak), physical units
-* ``mean_intensity``, ``max_intensity`` -- of the corrected image
-* ``peak_intensity`` -- smoothed corrected intensity at the seed
-* ``elongation`` -- 1 for a sphere; large for neurite-like segments
+* ``watershed_seed_x/y/z`` -- position of the instance's seed (peak), mm
+* ``watershed_mean_intensity``, ``watershed_max_intensity`` -- of the
+  corrected image
+* ``watershed_peak_intensity`` -- smoothed corrected intensity at the seed
+* ``watershed_elongation`` -- 1 for a sphere; large for neurite-like segments
 
-and a JSON file with the parameters used, including how ``h`` was set.
+and its JSON sidecar, with the parameters used, including how ``h`` was set.
 """
 
-import json
 from contextlib import ExitStack
 
 import numpy as np
 
 from instances import block_instances, block_noise_sd, h_from_noise, to_physical
+from object_table import ObjectTableWriter, write_sidecar
 
 # Fixed seed so the noise estimate (and hence h) is reproducible
 _RANDOM_STATE = 42
@@ -137,8 +135,6 @@ def _iter_results(client, tasks, batch):
 def main():
     import dask
     import dask.array as da
-    import pyarrow as pa
-    import pyarrow.parquet as pq
     from dask_setup import get_dask_client
     from zarrnii import ZarrNii
 
@@ -164,6 +160,7 @@ def main():
         zooms_um = [float(z) * 1000.0 for z in znimg.get_zooms()]  # mm -> um
         voxel_volume_mm3 = float(np.prod([float(z) for z in znimg.get_zooms()]))
         affine = np.asarray(znimg.affine.matrix)
+        voxel_xyz_um = [float(z) * 1000.0 for z in znimg.get_zooms(axes_order="XYZ")]
 
         chunk = int(params.chunk_size)
         img = znimg.data[0].rechunk((chunk, chunk, chunk))
@@ -221,52 +218,39 @@ def main():
             flush=True,
         )
 
-        names = params.output_properties
-        pos = names.get("centroid", "centroid")
-        nvox = names.get("area", "area")
-        columns = [f"{pos}_x", f"{pos}_y", f"{pos}_z", nvox, "volume"]
-        columns += ["seed_x", "seed_y", "seed_z"]
-        columns += ["mean_intensity", "max_intensity", "peak_intensity", "elongation"]
-        schema = pa.schema([pa.field(c, pa.float64()) for c in columns])
-
-        n_instances = 0
+        wc = snakemake.wildcards
         n_done = 0
         report_every = max(1, len(tasks) // 50)
-        with pq.ParquetWriter(snakemake.output.regionprops_parquet, schema) as writer:
+        with ObjectTableWriter(
+            snakemake.output.regionprops_parquet,
+            stain=wc.stain,
+            seg_method=wc.desc,
+            object_method="watershed",
+            output_properties=params.output_properties,
+            voxel_volume_mm3=voxel_volume_mm3,
+        ) as writer:
             for res in _iter_results(client, tasks, int(params.task_batch)):
                 n_done += 1
                 if res is not None:
-                    cen = to_physical(res["centroid"], affine)
                     seed = to_physical(res["seed"], affine)
-                    table = {
-                        f"{pos}_x": cen[:, 0],
-                        f"{pos}_y": cen[:, 1],
-                        f"{pos}_z": cen[:, 2],
-                        nvox: res["nvoxels"],
-                        "volume": np.asarray(res["nvoxels"], dtype=np.float64)
-                        * voxel_volume_mm3,
-                        "seed_x": seed[:, 0],
-                        "seed_y": seed[:, 1],
-                        "seed_z": seed[:, 2],
-                        "mean_intensity": res["mean_intensity"],
-                        "max_intensity": res["max_intensity"],
-                        "peak_intensity": res["peak_intensity"],
-                        "elongation": res["elongation"],
-                    }
-                    writer.write_table(
-                        pa.table(
-                            {c: pa.array(table[c], type=pa.float64()) for c in columns}
-                        )
+                    writer.write(
+                        to_physical(res["centroid"], affine),
+                        res["nvoxels"],
+                        seed_x=seed[:, 0],
+                        seed_y=seed[:, 1],
+                        seed_z=seed[:, 2],
+                        mean_intensity=res["mean_intensity"],
+                        max_intensity=res["max_intensity"],
+                        peak_intensity=res["peak_intensity"],
+                        elongation=res["elongation"],
                     )
-                    n_instances += len(res["nvoxels"])
                 if n_done % report_every == 0 or n_done == len(tasks):
                     print(
-                        f"blocks {n_done}/{len(tasks)}: {n_instances:,} instances",
+                        f"blocks {n_done}/{len(tasks)}: {writer.n_objects:,} instances",
                         flush=True,
                     )
 
-    stats = {
-        "method": "seeded watershed of the mask from peaks of the smoothed image",
+    parameters = {
         "sigma_um": float(params.sigma_um),
         "min_dist_um": float(params.min_dist_um),
         "h": h,
@@ -279,10 +263,18 @@ def main():
         "min_volume_um3": float(params.min_volume_um3),
         "depth_um": float(params.depth_um),
         "chunk_size": chunk,
-        "n_instances": n_instances,
     }
-    with open(snakemake.output.stats_json, "w") as f:
-        json.dump(stats, f, indent=2)
+    write_sidecar(
+        snakemake.output.sidecar_json,
+        writer.schema.names,
+        params.column_descriptions,
+        stain=wc.stain,
+        seg_method=wc.desc,
+        object_method="watershed",
+        voxel_size_um=voxel_xyz_um,
+        n_objects=writer.n_objects,
+        parameters=parameters,
+    )
 
 
 if __name__ == "__main__":

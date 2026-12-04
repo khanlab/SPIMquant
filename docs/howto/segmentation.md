@@ -249,7 +249,7 @@ pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc --o
 - **ACE windows.** UNet on 128³ tiles with no overlap (ACE's ensemble convention). UNETR runs on 96³ windows inside each tile. The two models' logits are averaged.
 - **Centre DAE.** 96³ tiles with 50% overlap and gaussian blending. Peaks are local maxima within 3 µm above 0.4, the checkpoint's readout (`daepeaks_threshold`, `daepeaks_radius_um`). A flat top counts once, and only peaks in a block's core count.
 - **Precision.** float32, with cuDNN TF32 on and matmul TF32 off, set explicitly. These are the settings of MIRACL's ACE container, so results stay comparable with the original ACE.
-- **Extra columns.** Each nucleus has `heat` (heatmap at the peak), `p_ace` (ACE probability there) and `nvoxels`. `nvoxels` is the p > 0.5 object holding the peak divided by the peaks in it, counted on the models' grid; it is an estimate, cut at the block halo. `volume` is `nvoxels` × that grid's voxel volume (mm³), as for the other object methods; use it, not `nvoxels`, to compare sizes across methods.
+- **Extra columns.** Each nucleus has `daepeaks_heat` (heatmap at the peak) and `daepeaks_p_ace` (ACE probability there), besides the [columns of every object table](#object-tables). `nvoxels` is the p > 0.5 object holding the peak divided by the peaks in it, counted on the models' grid; it is an estimate, cut at the block halo. `volume` is `nvoxels` × that grid's voxel volume (mm³), as for the other object methods; use it, not `nvoxels`, to compare sizes across methods.
 
 **Where it runs.** Both steps run only inside NeuN's inference mask: by default the brain without the hippocampal region (`mid:CA`, `mid:DG`, `mid:FC`, `mid:IG`) and the cerebellum (`coarse:CB`), whose dense granule and pyramidal layers cannot be resolved into nuclei at this resolution. The entorhinal cortex and subiculum are kept: they are part of the coarse atlas's hippocampal formation but separate in `mid`. Nuclei outside the mask are dropped. To change it, see [Restricting deep-learning models to atlas regions](#restricting-deep-learning-models-to-atlas-regions).
 
@@ -334,9 +334,22 @@ Counts, density, the per-object tables, colocalization and object distances need
     2. Seeds are local maxima of the smoothed image inside the mask, at least `instance_min_dist_um` (4 µm) apart, that rise at least **h** above the dip separating them from a brighter neighbour.  Every connected component gets at least one seed.
     3. The watershed floods the negated smoothed image within the mask.
 
-  Objects have the same columns as `components` plus `seed_x/y/z`, `mean_intensity`, `max_intensity`, `peak_intensity` and `elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `instance_min_volume_um3` (1000 µm³) are dropped.  An `obj-watershed_..._instances.json` file next to the parquet records the parameters used, including h.  It reserves about twice the memory of `components`.
-- `daepeaks` — nuclei as the peaks of a centre DAE run on the probability map of `--seg_method acenuc` (only with it, and its default there; see [Nuclei](#nuclei-acenuc-daepeaks-seg_method-acenuc-object_method-daepeaks)). One row per nucleus, with `heat`, `p_ace` and `nvoxels` columns. Needs a GPU.
+  Objects have the [columns of every object table](#object-tables) plus `watershed_seed_x/y/z`, `watershed_mean_intensity`, `watershed_max_intensity`, `watershed_peak_intensity` and `watershed_elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `instance_min_volume_um3` (1000 µm³) are dropped.  The table's JSON sidecar records the parameters used, including h.  It reserves about twice the memory of `components`.
+- `daepeaks` — nuclei as the peaks of a centre DAE run on the probability map of `--seg_method acenuc` (only with it, and its default there; see [Nuclei](#nuclei-acenuc-daepeaks-seg_method-acenuc-object_method-daepeaks)). One row per nucleus, with `daepeaks_heat` and `daepeaks_p_ace` columns. Needs a GPU.
 - `none` — no objects: the stain gets field fraction and volume only.
+
+### Object tables
+
+Each object method writes `tabular/*_stain-<stain>_obj-<object method>_desc-<seg method>_regionprops.parquet` (kept for every method, primary or comparison) with the same core columns:
+
+| Column | Units | |
+|---|---|---|
+| `pos_x`, `pos_y`, `pos_z` | mm | centroid in subject physical space |
+| `nvoxels` | voxels | size on the grid the method ran on: `segmentation_level`, or the models' grid for `daepeaks`, so it does not compare across methods |
+| `volume` | mm³ | `nvoxels` × that grid's voxel volume; use it to compare sizes |
+| `stain`, `seg_method`, `object_method` | | where the objects come from |
+
+A method's own columns follow, prefixed with its name (`watershed_...`, `daepeaks_...`), so a column name never means different things for different methods once the stains are pooled.  The `..._regionprops.json` sidecar describes every column and records the method's parameters (`Parameters`), the grid it ran on (`GridVoxelSizeUmXYZ`) and the object count.
 
 The old `cc` / `inst` names and the `+inst` suffix on `--seg_method` are rejected with a message naming the replacement.
 

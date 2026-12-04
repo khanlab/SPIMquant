@@ -428,16 +428,18 @@ parse_args:
 
       ``watershed`` – seeded watershed of the mask, seeded at peaks of the
       smoothed bias-corrected image, so touching cells or puncta are counted
-      separately (e.g. ``Iba1=watershed``).  Adds seed position, intensity
-      and elongation columns.  Needs about twice the memory of
+      separately (e.g. ``Iba1=watershed``).  Adds ``watershed_`` seed
+      position, intensity and elongation columns.  Needs about twice the memory of
       ``components``.  See the ``instance_*`` config keys.
 
       ``daepeaks`` – nuclei as the peaks of a centre DAE run on the
       probability map that ``--seg_method acenuc`` saves (so only with
       ``acenuc``, and its default there): touching nuclei are counted
-      separately.  One row per nucleus, with ``heat``, ``p_ace`` and
-      ``nvoxels`` columns.  Models per stain in ``models.daepeaks`` (other stains use its
-      ``default``, NeuN); trained on synthetic probability maps only.
+      separately.  One row per nucleus, with ``daepeaks_heat`` and
+      ``daepeaks_p_ace`` columns; ``nvoxels`` is counted on the models' grid
+      (compare sizes with ``volume``).  Models per stain in ``models.daepeaks``
+      (other stains use its ``default``, NeuN); trained on synthetic
+      probability maps only.
       Requires a GPU.
 
       ``none`` – no objects: only field fraction and volume for that stain.
@@ -1972,7 +1974,7 @@ column_descriptions:
     Description: Short abbreviation of the brain atlas region name.
   nvoxels:
     LongName: Number of voxels
-    Description: Total number of foreground voxels belonging to the segmented object or region.
+    Description: Total number of foreground voxels belonging to the segmented object or region, on the grid the object method ran on (segmentation_level, or the models' grid for daepeaks). Compare sizes across methods with volume.
     Units: voxels
   count:
     LongName: Object count
@@ -1991,7 +1993,7 @@ column_descriptions:
     Description: Mask method (--seg_method) the object was segmented with.
   object_method:
     LongName: Object method
-    Description: How the mask was split into objects (--object_method), watershed or components.
+    Description: How the mask was split into objects (--object_method), components, watershed or daepeaks.
   dist:
     LongName: Distance to nearest object
     Description: Distance from the object centroid to the nearest centroid of an object of this stain (the nearest other object for objects of the same stain).
@@ -2033,34 +2035,43 @@ column_descriptions:
     LongName: Centroid z-coordinate (subject space)
     Description: Z-axis coordinate of the object centroid in subject physical space.
     Units: mm
-  seed_x:
+  # columns of one object method are prefixed with its name (object_table.py)
+  watershed_seed_x:
     LongName: Seed x-coordinate (subject space)
-    Description: X-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method inst only.
+    Description: X-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method watershed only.
     Units: mm
-  seed_y:
+  watershed_seed_y:
     LongName: Seed y-coordinate (subject space)
-    Description: Y-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method inst only.
+    Description: Y-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method watershed only.
     Units: mm
-  seed_z:
+  watershed_seed_z:
     LongName: Seed z-coordinate (subject space)
-    Description: Z-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method inst only.
+    Description: Z-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method watershed only.
     Units: mm
-  mean_intensity:
+  watershed_mean_intensity:
     LongName: Mean intensity
-    Description: Mean bias-corrected intensity over the instance's voxels, --object_method inst only.
+    Description: Mean bias-corrected intensity over the instance's voxels, --object_method watershed only.
     Units: arbitrary
-  max_intensity:
+  watershed_max_intensity:
     LongName: Maximum intensity
-    Description: Maximum bias-corrected intensity over the instance's voxels, --object_method inst only.
+    Description: Maximum bias-corrected intensity over the instance's voxels, --object_method watershed only.
     Units: arbitrary
-  peak_intensity:
+  watershed_peak_intensity:
     LongName: Peak intensity
-    Description: Smoothed (instance_sigma_um) bias-corrected intensity at the instance's seed, --object_method inst only.
+    Description: Smoothed (instance_sigma_um) bias-corrected intensity at the instance's seed, --object_method watershed only.
     Units: arbitrary
-  elongation:
+  watershed_elongation:
     LongName: Elongation
-    Description: Square root of the ratio of the largest to smallest eigenvalue of the instance's second-moment matrix in physical units; 1 for a sphere, large for neurite-like segments. --object_method inst only.
+    Description: Square root of the ratio of the largest to smallest eigenvalue of the instance's second-moment matrix in physical units; 1 for a sphere, large for neurite-like segments. --object_method watershed only.
     Units: ratio
+  daepeaks_heat:
+    LongName: Centre heatmap value
+    Description: Value of the centre DAE's heatmap at the nucleus peak (0-1), --object_method daepeaks only.
+    Units: probability
+  daepeaks_p_ace:
+    LongName: ACE probability
+    Description: acenuc (ACE) nucleus probability at the nucleus peak (0-1), --object_method daepeaks only.
+    Units: probability
   template_x:
     LongName: Centroid x-coordinate (template space)
     Description: X-axis coordinate of the object centroid after transformation to template space.
