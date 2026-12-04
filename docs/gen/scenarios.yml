@@ -78,7 +78,7 @@ scenarios:
     label: Nuclei (acenuc + daepeaks)
     flags: --seg_method NeuN=acenuc
     rulegraph: false
-    # acenuc needs a stain with weights in acenuc_models (NeuN)
+    # NeuN has its own weights in acenuc_models (others use acenuc_default_model)
     args: [--gpu, "yes", --sample_staining, AutoF, NeuN, Iba1, CD31,
            --seg_method, NeuN=acenuc]
 

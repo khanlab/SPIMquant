@@ -13,18 +13,49 @@ daepeaks_stains = [
     s for s in seg_plan.stains if "daepeaks" in seg_plan[s].object_methods
 ]
 
-for _s in acenuc_stains:
-    if _s not in (config.get("acenuc_models") or {}):
+
+def resolve_stain_models(stains, models_key, default_key, spec):
+    """{stain: entry of models_key it uses}: its own, else the default_key one."""
+    models = config.get(models_key) or {}
+    default = config.get(default_key)
+    if str(default).lower() in ("none", "null", ""):  # also from --config KEY=null
+        default = None
+    if default is not None and default not in models:
         raise ValueError(
-            f"--seg_method {_s}=acenuc: no acenuc model for stain {_s} "
-            f"(acenuc_models has {sorted(config.get('acenuc_models') or {})})"
+            f"{default_key}: {default!r} is not in {models_key} ({sorted(models)})"
         )
-for _s in daepeaks_stains:
-    if _s not in (config.get("daepeaks_models") or {}):
-        raise ValueError(
-            f"--object_method {_s}=daepeaks: no centre DAE for stain {_s} "
-            f"(daepeaks_models has {sorted(config.get('daepeaks_models') or {})})"
-        )
+    chosen = {}
+    for stain in stains:
+        if stain in models:
+            chosen[stain] = stain
+        elif default is not None:
+            chosen[stain] = default
+            print(
+                f"{spec.format(stain=stain)}: no {models_key} entry for {stain}, "
+                f"using the {default} model ({default_key})"
+            )
+        else:
+            raise ValueError(
+                f"{spec.format(stain=stain)}: no {models_key} entry for stain "
+                f"{stain} ({models_key} has {sorted(models)}, {default_key} is null)"
+            )
+    return chosen
+
+
+# The acenuc_models / daepeaks_models entry each stain uses (outputs keep the
+# stain's own name).
+acenuc_model_of = resolve_stain_models(
+    acenuc_stains,
+    "acenuc_models",
+    "acenuc_default_model",
+    "--seg_method {stain}=acenuc",
+)
+daepeaks_model_of = resolve_stain_models(
+    daepeaks_stains,
+    "daepeaks_models",
+    "daepeaks_default_model",
+    "--object_method {stain}=daepeaks",
+)
 
 # Outputs on the models' grid are named for it (an Imaris pyramid has no such
 # level): level-1p95x1p95x2p75um.
@@ -57,14 +88,15 @@ def acenuc_model_input(key):
     """One ACE weight file of the stain (storage() for a URL, a path as is)."""
 
     def _input(wildcards):
-        path = str(config["acenuc_models"][wildcards.stain][key])
+        model = acenuc_model_of[wildcards.stain]
+        path = str(config["acenuc_models"][model][key])
         return storage(path) if "://" in path else path
 
     return _input
 
 
 def daepeaks_model_input(wildcards):
-    path = str(config["daepeaks_models"][wildcards.stain])
+    path = str(config["daepeaks_models"][daepeaks_model_of[wildcards.stain]])
     return storage(path) if "://" in path else path
 
 
