@@ -22,7 +22,9 @@ physical coordinates, as compute_region_properties writes them), with
 ``heat`` (heatmap at the peak), ``p_ace`` (ACE probability there) and
 ``nvoxels`` (the size of the p > 0.5 component holding the peak divided by
 the number of peaks in it; 0 outside p > 0.5; components are cut at the
-block halo, so it is an estimate).
+block halo, so it is an estimate) on the models' grid, and ``volume``
+(``nvoxels`` x that grid's voxel volume, mm^3), the size to compare with other
+object methods.
 
 The functions above ``main`` import neither zarrnii nor snakemake.
 """
@@ -229,7 +231,10 @@ def main():
         names = params.output_properties
         pos = names.get("centroid", "centroid")
         nvox = names.get("area", "area")
-        columns = [f"{pos}_x", f"{pos}_y", f"{pos}_z", nvox, "heat", "p_ace"]
+        # physical size, as the other object methods write it: nvoxels is
+        # counted on the models' grid, not at segmentation_level
+        voxel_volume_mm3 = float(np.prod(vox_zyx)) * 1e-9
+        columns = [f"{pos}_x", f"{pos}_y", f"{pos}_z", nvox, "volume", "heat", "p_ace"]
         schema = pa.schema([pa.field(c, pa.float64()) for c in columns])
         lock = threading.Lock()
         n_cells = [0]
@@ -249,6 +254,8 @@ def main():
                     f"{pos}_y": xyz[:, 1],
                     f"{pos}_z": xyz[:, 2],
                     nvox: rec["nvoxels"],
+                    "volume": np.asarray(rec["nvoxels"], dtype=np.float64)
+                    * voxel_volume_mm3,
                     "heat": rec["heat"],
                     "p_ace": rec["p_ace"],
                 },
