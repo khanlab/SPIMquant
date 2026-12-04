@@ -158,12 +158,18 @@ outputs:
     stain's primary methods, plus colocalization (`coloc+...`) and fibre
     columns. Its rows feed the group level.
   regionprops.parquet: >-
-    Every object of every stain (primary methods): centroid in subject and
-    template space (mm), size, intensity, and distances to the nearest
-    object of each stain (`<stain>_dist`, `<stain>_edgedist`) and to vessels
-    (`<vessel stain>_sdt`). In `group/`, all subjects.
+    One row per object. With `stain-` and `obj-`: the objects of one stain
+    from one seg method and object method, in subject space (`pos_*`, mm),
+    with `nvoxels`, `volume` (mm³) and the method's own `<object method>_*`
+    columns. With `space-` and no `stain-`: every object of every stain
+    (primary methods), with template coordinates and distances to the
+    nearest object of each stain (`<stain>_dist`, `<stain>_edgedist`) and to
+    vessels (`<vessel stain>_sdt`). In `group/`, all subjects.
   coloc.parquet: Pairs of overlapping objects of two stains, with their overlap and distance. In `group/`, all subjects.
-  instances.json: Settings and counts of the watershed object split (`--object_method STAIN=watershed`).
+  regionprops.json: >-
+    Column descriptions of a `regionprops.parquet` table; for a per-stain
+    object table (`obj-`), also the object method's parameters, the voxel
+    size of the grid it ran on and the object count.
   fibrestats.tsv: Fibre metrics per atlas region, pooled from the fibre moments (`--fibres`).
   allsubjects.tsv: >-
     `mergedsegstats.tsv` of every subject stacked, with the columns of

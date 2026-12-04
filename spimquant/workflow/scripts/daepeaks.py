@@ -17,10 +17,10 @@ Contract (from the training and validation runs):
   only peaks in a block's core count, so every nucleus belongs to one block;
 - nuclei outside the analysis mask (brain, regions) are dropped.
 
-Output: one row per nucleus in the regionprops table (``pos_x/y/z`` in
-physical coordinates, as compute_region_properties writes them), with
-``heat`` (heatmap at the peak), ``p_ace`` (ACE probability there) and
-``nvoxels`` (the size of the p > 0.5 component holding the peak divided by
+Output: one row per nucleus in the object table (object_table.py: ``pos_x/y/z``
+in physical coordinates, as compute_region_properties writes them), with
+``daepeaks_heat`` (heatmap at the peak), ``daepeaks_p_ace`` (ACE probability
+there) and ``nvoxels`` (the size of the p > 0.5 component holding the peak divided by
 the number of peaks in it; 0 outside p > 0.5; components are cut at the
 block halo, so it is an estimate) on the models' grid, and ``volume``
 (``nvoxels`` x that grid's voxel volume, mm^3), the size to compare with other
@@ -186,12 +186,11 @@ class DaePeaks(ModelAdapter):
 def main():
     import threading
 
-    import pyarrow as pa
-    import pyarrow.parquet as pq
     from zarrnii import ZarrNii
 
     from dask_setup import get_dask_client
     from instances import to_physical
+    from object_table import ObjectTableWriter, write_sidecar
     from tiled_inference import TilingConfig, run_inference
     from zarrnii_compat import axis_scale_um
 
@@ -228,17 +227,17 @@ def main():
         )
         adapter = DaePeaks(snakemake.input.centre_dae, readout, vox_zyx)
 
-        names = params.output_properties
-        pos = names.get("centroid", "centroid")
-        nvox = names.get("area", "area")
-        # physical size, as the other object methods write it: nvoxels is
-        # counted on the models' grid, not at segmentation_level
-        voxel_volume_mm3 = float(np.prod(vox_zyx)) * 1e-9
-        columns = [f"{pos}_x", f"{pos}_y", f"{pos}_z", nvox, "volume", "heat", "p_ace"]
-        schema = pa.schema([pa.field(c, pa.float64()) for c in columns])
+        wc = snakemake.wildcards
         lock = threading.Lock()
-        n_cells = [0]
-        writer = pq.ParquetWriter(snakemake.output.regionprops_parquet, schema)
+        # nvoxels is counted on the models' grid, not at segmentation_level
+        writer = ObjectTableWriter(
+            snakemake.output.regionprops_parquet,
+            stain=wc.stain,
+            seg_method=wc.desc,
+            object_method="daepeaks",
+            output_properties=params.output_properties,
+            voxel_volume_mm3=float(np.prod(vox_zyx)) * 1e-9,
+        )
 
         def on_records(item, rec):
             _, outer, _ = item
@@ -248,22 +247,8 @@ def main():
                 if len(rec["zyx"])
                 else np.zeros((0, 3))
             )
-            table = pa.table(
-                {
-                    f"{pos}_x": xyz[:, 0],
-                    f"{pos}_y": xyz[:, 1],
-                    f"{pos}_z": xyz[:, 2],
-                    nvox: rec["nvoxels"],
-                    "volume": np.asarray(rec["nvoxels"], dtype=np.float64)
-                    * voxel_volume_mm3,
-                    "heat": rec["heat"],
-                    "p_ace": rec["p_ace"],
-                },
-                schema=schema,
-            )
             with lock:
-                writer.write_table(table)
-                n_cells[0] += len(xyz)
+                writer.write(xyz, rec["nvoxels"], heat=rec["heat"], p_ace=rec["p_ace"])
 
         spec = dict(path=probseg, level=0, target_scale=None)
         try:
@@ -280,7 +265,23 @@ def main():
                 pass  # the nuclei went to the table block by block
         finally:
             writer.close()
-        print(f"{n_cells[0]:,} nuclei (readout {readout})", flush=True)
+        print(f"{writer.n_objects:,} nuclei (readout {readout})", flush=True)
+        write_sidecar(
+            snakemake.output.sidecar_json,
+            writer.schema.names,
+            params.column_descriptions,
+            stain=wc.stain,
+            seg_method=wc.desc,
+            object_method="daepeaks",
+            voxel_size_um=vox_zyx[::-1],
+            n_objects=writer.n_objects,
+            parameters={
+                "centre_dae": str(snakemake.input.centre_dae),
+                "readout": readout,
+                "inference": inf,
+                "block": int(params.block),
+            },
+        )
 
 
 if __name__ == "__main__":

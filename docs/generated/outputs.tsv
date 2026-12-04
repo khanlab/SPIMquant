@@ -145,8 +145,8 @@ sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_d
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_desc-merged_regionprops.parquet	aggregate_regionprops_across_stains	yes	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_regionprops.json	create_tabular_json_sidecar_from_parquet	no	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_space-{template}_regionprops.parquet	annotate_object_distances	no	participant
-sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_obj-{object_method}_desc-{seg_method}_instances.json	compute_instance_regionprops	no	watershed
-sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_obj-{object_method}_desc-{seg_method}_regionprops.parquet	compute_filtered_regionprops	yes	participant
+sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_obj-{object_method}_desc-{seg_method}_regionprops.json	compute_filtered_regionprops	no	participant
+sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_obj-{object_method}_desc-{seg_method}_regionprops.parquet	compute_filtered_regionprops	no	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_level-{level}_desc-frangi_fibrestats.tsv	fibre_roi_stats	no	fibres
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_level-{level}_desc-{seg_method}_fieldfracstats.tsv	map_fieldfrac_img_to_seg_tsv	yes	participant
 sub-{subject}/tabular/sub-{subject}_sample-{sample}_acq-{acq}_stain-{stain}_seg-{atlas}_from-{template}_level-{level}_obj-{object_method}_desc-{seg_method}_countstats.tsv	map_regionprops_to_atlas_rois	yes	participant
