@@ -954,3 +954,5 @@ rule all_reg_tune:
             rules.reg_tune_report.output.report_html,
             template=reg_template,
         ),
+        # defined in landmarks.smk (included later), so looked up when evaluated
+        lambda wildcards: landmark_tune_targets(),
