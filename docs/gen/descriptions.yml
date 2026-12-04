@@ -122,8 +122,9 @@ outputs:
   coverage.tsv: >-
     Fraction of each atlas region inside a stain's inference mask (`index`,
     `name`, `coverage`, 0-1; `--inference_regions`,
-    `--inference_exclude_regions`). Regions below `acenuc_min_coverage` are NA
-    in that stain's region tables.
+    `--inference_exclude_regions`); the `coverage` column of that stain's
+    region tables. The group statistics leave out its metrics in regions below
+    `--aux_min_coverage`.
   dseg.itksnap.txt: The label table in ITK-SNAP format.
   # segmentation
   mask.ozx: >-

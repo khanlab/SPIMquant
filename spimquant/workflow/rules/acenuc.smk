@@ -158,10 +158,10 @@ rule binarize_acenuc:
 
 
 rule run_daepeaks:
-    """Nuclei as the peaks of the stain's centre DAE run on the acenuc probability
-    (--object_method daepeaks): one row per nucleus, only inside the stain's
-    inference mask. Re-runs without re-running ACE when the DAE or its readout changes.
-    """
+    """Nuclei as the peaks of the stain's centre DAE run on the acenuc
+    probability (--object_method daepeaks): one row per nucleus, only inside the
+    stain's inference mask. Re-runs without re-running ACE when the DAE or its
+    readout changes."""
     input:
         probseg=bids_oz_in(**acenuc_probseg_kwargs),
         centre_dae=daepeaks_model_input,

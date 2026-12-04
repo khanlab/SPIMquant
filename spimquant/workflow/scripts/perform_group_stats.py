@@ -128,12 +128,19 @@ def apply_group_stats_filter(df, where_expr, log=None):
 
 
 def apply_min_coverage(df, metrics, min_coverage, log):
-    """Blank out metrics of regions a scan's field of view covers too little of.
+    """Blank out metrics of regions a scan analysed too little of.
 
-    Only applies to tables with a ``coverage`` column (additional scans,
-    --aux_spim), whose metrics are computed over the covered part of each region:
-    rows with less than ``min_coverage`` coverage get NaN metrics, so they are
-    left out of the model fits and group counts for that region.
+    Two kinds of coverage column, both the fraction of a region that was
+    analysed:
+
+    - ``coverage`` (additional scans, --aux_spim): the field of view; applies
+      to every metric;
+    - ``STAIN+coverage`` (a stain whose model ran only inside its inference
+      mask, --inference_regions / --inference_exclude_regions): applies to that
+      stain's metrics (``STAIN+...``).
+
+    Rows with less than ``min_coverage`` (or no coverage) get NaN metrics, so
+    they are left out of the model fits and group counts for that region.
 
     Parameters
     ----------
@@ -145,21 +152,39 @@ def apply_min_coverage(df, metrics, min_coverage, log):
     Returns
     -------
     pd.DataFrame
-        A copy of *df* with the metrics blanked out.
+        A copy of *df* with the metrics blanked out (*df* itself when there is
+        no coverage column or no threshold).
     """
-    if "coverage" not in df.columns or not min_coverage:
+    stain_cov = sorted(
+        c[: -len("+coverage")] for c in df.columns if c.endswith("+coverage")
+    )
+    if not min_coverage or ("coverage" not in df.columns and not stain_cov):
         return df
-    low = ~(df["coverage"] >= min_coverage)
     present = [m for m in metrics if m in df.columns]
     df = df.copy()
-    df.loc[low, present] = np.nan
-    log.info(
-        "[min-coverage] %d of %d region rows have coverage below %g: their metrics "
-        "are left out.",
-        int(low.sum()),
-        len(df),
-        min_coverage,
-    )
+    if "coverage" in df.columns:
+        low = ~(df["coverage"] >= min_coverage)
+        df.loc[low, present] = np.nan
+        log.info(
+            "[min-coverage] %d of %d region rows have field-of-view coverage below "
+            "%g: their metrics are left out.",
+            int(low.sum()),
+            len(df),
+            min_coverage,
+        )
+    for stain in stain_cov:
+        low = ~(df[f"{stain}+coverage"] >= min_coverage)
+        own = [m for m in present if m.startswith(f"{stain}+")]
+        df.loc[low, own] = np.nan
+        log.info(
+            "[min-coverage] %s: %d of %d region rows have inference-mask coverage "
+            "below %g: its %d metrics are left out there.",
+            stain,
+            int(low.sum()),
+            len(df),
+            min_coverage,
+            len(own),
+        )
     return df
 
 

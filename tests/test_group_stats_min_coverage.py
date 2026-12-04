@@ -56,3 +56,37 @@ def test_no_coverage_column_is_unchanged():
 def test_zero_threshold_is_unchanged():
     df = _table([0.0, 0.2])
     assert apply_min_coverage(df, METRICS, 0, LOG) is df
+
+
+def test_stain_coverage_blanks_only_that_stains_metrics():
+    # NeuN ran inside its inference mask (NeuN+coverage); abeta on the whole brain
+    df = pd.DataFrame(
+        {
+            "index": [1, 2, 3],
+            "name": ["Isocortex", "CB", "CA"],
+            "NeuN+coverage": [1.0, 0.0, 0.3],
+            "NeuN+density": [5.0, 0.0, 2.0],
+            "abeta+density": [1.0, 2.0, 3.0],
+            "coloc+density": [0.1, 0.2, 0.3],
+        }
+    )
+    metrics = ["NeuN+density", "abeta+density", "coloc+density"]
+    out = apply_min_coverage(df, metrics, 0.5, LOG)
+    assert out["NeuN+density"].notna().tolist() == [True, False, False]
+    for metric in ["abeta+density", "coloc+density"]:
+        pd.testing.assert_series_equal(out[metric], df[metric])
+    assert df["NeuN+density"].notna().all()  # input unchanged
+
+
+def test_field_of_view_and_stain_coverage_combine():
+    df = pd.DataFrame(
+        {
+            "coverage": [1.0, 0.2, 1.0],
+            "NeuN+coverage": [1.0, 1.0, 0.0],
+            "NeuN+density": [1.0, 2.0, 3.0],
+            "abeta+density": [1.0, 2.0, 3.0],
+        }
+    )
+    out = apply_min_coverage(df, ["NeuN+density", "abeta+density"], 0.5, LOG)
+    assert out["NeuN+density"].notna().tolist() == [True, False, False]
+    assert out["abeta+density"].notna().tolist() == [True, False, True]

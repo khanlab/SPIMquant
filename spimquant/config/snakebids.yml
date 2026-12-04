@@ -725,7 +725,7 @@ parse_args:
 
   --aux_min_coverage:
     group: "MULTIPLE SCANS"
-    help: "In the group statistics of additional scans (--aux_spim), which are computed separately for each acquisition, a region's metrics are only used for scans whose field of view covers at least this fraction of the region (the coverage column of their mergedsegstats.tsv). (default: %(default)s)"
+    help: "In the group statistics, a region's metrics are only used for scans that analysed at least this fraction of the region: for additional scans (--aux_spim, computed separately for each acquisition) the fraction their field of view covers (the coverage column of their mergedsegstats.tsv); for a stain whose deep-learning model ran only in some regions (--inference_regions, --inference_exclude_regions) the fraction inside its inference mask (the STAIN+coverage column), for that stain's metrics. (default: %(default)s)"
     type: float
     default: 0.5
 
@@ -1883,9 +1883,6 @@ inference_default_exclude_regions:
     - mid:FC
     - mid:IG
     - coarse:CB
-# Regions with less than this fraction inside a stain's inference mask are
-# reported as NA (not 0) in its per-region tables.
-acenuc_min_coverage: 0.5
 
 # daepeaks (--object_method STAIN=daepeaks; weights in models.daepeaks):
 # threshold and radius default to the checkpoint's readout (0.4, 3 um) when null.
