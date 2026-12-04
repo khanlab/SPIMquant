@@ -24,6 +24,14 @@ pixi run -e dev test-cov             # with a coverage report (coverage.xml)
 pixi run spimquant tests/bids_ds /tmp/out participant -n   # the workflow builds
 ```
 
+To run the formatting checks on every commit, set up the pre-commit hooks
+once; `git commit` then reformats staged files that need it (add them again
+and commit):
+
+```bash
+pixi run -e dev pre-commit install
+```
+
 The dry runs in `.github/workflows/test.yml` cover the main options (MRI
 registration, cohort templates, fibres, job groups for SLURM). A pull request
 that adds an option should add a dry run that uses it.

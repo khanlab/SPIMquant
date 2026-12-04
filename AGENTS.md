@@ -6,7 +6,8 @@ Entry point `spimquant/run.py`; CLI options, defaults and templates in
 scripts in `spimquant/workflow/scripts/`. Environments are pixi
 (`pixi run -e dev|gpu|test|docs ...`).
 
-Before committing: `pixi run -e dev quality_check` (black, isort, snakefmt),
+Before committing: `pixi run -e dev quality_check` (black, isort, snakefmt;
+also run by the pre-commit hooks, `pixi run -e dev pre-commit install`),
 `pixi run -e dev test` (or `test-fast`, which skips the `slow` tests),
 and a dry run
 (`pixi run spimquant tests/bids_ds /tmp/out participant -n`).
