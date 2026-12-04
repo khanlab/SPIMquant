@@ -249,7 +249,7 @@ pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc --o
 - **ACE windows.** UNet on 128³ tiles with no overlap (ACE's ensemble convention). UNETR runs on 96³ windows inside each tile. The two models' logits are averaged.
 - **Centre DAE.** 96³ tiles with 50% overlap and gaussian blending. Peaks are local maxima within 3 µm above 0.4, the checkpoint's readout (`daepeaks_threshold`, `daepeaks_radius_um`). A flat top counts once, and only peaks in a block's core count.
 - **Precision.** float32, with cuDNN TF32 on and matmul TF32 off, set explicitly. These are the settings of MIRACL's ACE container, so results stay comparable with the original ACE.
-- **Extra columns.** Each nucleus has `heat` (heatmap at the peak), `p_ace` (ACE probability there) and `nvoxels`. `nvoxels` is the p > 0.5 object holding the peak divided by the peaks in it; it is an estimate, cut at the block halo.
+- **Extra columns.** Each nucleus has `heat` (heatmap at the peak), `p_ace` (ACE probability there) and `nvoxels`. `nvoxels` is the p > 0.5 object holding the peak divided by the peaks in it, counted on the models' grid; it is an estimate, cut at the block halo. `volume` is `nvoxels` × that grid's voxel volume (mm³), as for the other object methods; use it, not `nvoxels`, to compare sizes across methods.
 
 **Where it runs: the analysis mask.** Both steps run only inside
 
