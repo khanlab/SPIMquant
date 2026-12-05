@@ -233,7 +233,7 @@ def main():
         writer = ObjectTableWriter(
             snakemake.output.regionprops_parquet,
             stain=wc.stain,
-            seg_method=wc.desc,
+            seg_method=params.seg_method,
             object_method="daepeaks",
             output_properties=params.output_properties,
             voxel_volume_mm3=float(np.prod(vox_zyx)) * 1e-9,
@@ -271,7 +271,7 @@ def main():
             writer.schema.names,
             params.column_descriptions,
             stain=wc.stain,
-            seg_method=wc.desc,
+            seg_method=params.seg_method,
             object_method="daepeaks",
             voxel_size_um=vox_zyx[::-1],
             n_objects=writer.n_objects,

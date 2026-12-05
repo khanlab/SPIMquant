@@ -203,6 +203,7 @@ rule run_daepeaks:
             * attempt
         ),
     params:
+        seg_method="acenuc",
         threshold=config["daepeaks_threshold"],
         radius_um=config["daepeaks_radius_um"],
         block=config["acenuc_block"],
