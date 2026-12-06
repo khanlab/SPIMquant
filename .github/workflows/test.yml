@@ -47,6 +47,9 @@ jobs:
     steps:
       - name: checkout repository
         uses: actions/checkout@v6
+        with:
+          # the PR's base commit too, for the output summary
+          fetch-depth: 0
 
       - name: Setup Pixi environment
         uses: prefix-dev/setup-pixi@v0.10.2
@@ -55,14 +58,26 @@ jobs:
             default
             docs
 
-      # docs/generated/ (rule graphs, output listings) must match the workflow
-      - name: Generated docs data is up to date
+      # docs/generated/ (rule graphs, output listings) is made from dry runs
+      # on every build, not committed
+      - name: Dry runs for the generated docs
+        run: pixi run docs-introspect
+
+      # what this PR changes in the outputs and rule graphs, in the job
+      # summary (a notice on the checks gives the counts). Informational: a
+      # base that cannot be dry-run with this environment is reported, not
+      # failed.
+      - name: Summarise output changes against the base
+        if: github.event_name == 'pull_request'
         run: |
-          pixi run docs-introspect
-          git diff --exit-code docs/generated/ || {
-            echo "::error::docs/generated/ is out of date: run 'pixi run docs-introspect' and commit it"
-            exit 1
-          }
+          git worktree add -q "$RUNNER_TEMP/base" "${{ github.event.pull_request.base.sha }}"
+          if PYTHONPATH="$RUNNER_TEMP/base" pixi run python "$RUNNER_TEMP/base/docs/gen/introspect.py" > "$RUNNER_TEMP/base.log" 2>&1; then
+            pixi run -e docs python docs/gen/diff_generated.py \
+              "$RUNNER_TEMP/base/docs/generated" docs/generated >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=Workflow outputs::could not dry-run the base commit; no output summary"
+            tail -20 "$RUNNER_TEMP/base.log"
+          fi
 
       # every output suffix, folder, template and analysis level is described
       - name: Docs descriptions are complete

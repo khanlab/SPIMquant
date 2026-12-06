@@ -2,7 +2,9 @@
 #
 # The docs are built in the pixi `docs` environment, which has snakebids:
 # docs/hooks.py reads the CLI parser and the config to generate the reference
-# pages (see AGENTS.md).
+# pages (see AGENTS.md). The output and workflow pages need dry runs of the
+# workflow (docs/generated/, not committed), made first in the default
+# environment (~1 min install, ~40 s of dry runs).
 version: 2
 
 build:
@@ -11,4 +13,5 @@ build:
     python: "3.12"
   commands:
     - curl -fsSL https://pixi.sh/install.sh | bash
+    - $HOME/.pixi/bin/pixi run docs-introspect
     - NO_MKDOCS_2_WARNING=1 $HOME/.pixi/bin/pixi run -e docs mkdocs build --strict --site-dir $READTHEDOCS_OUTPUT/html

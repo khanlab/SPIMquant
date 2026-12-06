@@ -12,6 +12,12 @@ Generated pages (git-ignored; never edit them by hand):
                           comments above them
 - reference/outputs.md    from docs/generated/outputs.tsv
 - reference/workflow.md   from docs/generated/rulegraph_*.dot
+
+docs/generated/ (git-ignored) comes from dry runs of the workflow
+(``pixi run docs-introspect``, docs/gen/introspect.py). Read the Docs and CI
+make it before building; a local build makes it when it is missing
+(``ensure_generated``), so rerun ``pixi run docs-introspect`` to refresh it
+after changing rules.
 - examples/index.md       from docs/examples/manifest.yml
 
 Hand-written text they use lives in docs/gen/descriptions.yml.
@@ -466,7 +472,26 @@ def examples_page(desc):
 # --- driver -----------------------------------------------------------------
 
 
+def ensure_generated():
+    """Make docs/generated/ if it is missing.
+
+    It needs the workflow environment, which the docs environment does not
+    have, so it runs ``pixi run docs-introspect`` (about a minute).
+    """
+    if (GEN / "outputs.tsv").exists():
+        return
+    print("docs/generated/ is missing: running `pixi run docs-introspect`", flush=True)
+    pixi = shutil.which("pixi")
+    if pixi is None:
+        sys.exit(
+            "docs/generated/ is missing and pixi is not on PATH: run "
+            "`pixi run docs-introspect` (in the workflow environment) first"
+        )
+    subprocess.run([pixi, "run", "docs-introspect"], cwd=REPO, check=True)
+
+
 def generate():
+    ensure_generated()
     desc = load_descriptions()
     ref = DOCS / "reference"
     write_if_changed(ref / "cli.md", cli_page(desc))
@@ -479,6 +504,7 @@ def generate():
 
 def check():
     """List what the hand-written descriptions are missing."""
+    ensure_generated()
     desc = load_descriptions()
     cfg = yaml.safe_load(CONFIG.read_text())
     problems = []

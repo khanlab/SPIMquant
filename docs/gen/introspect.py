@@ -12,8 +12,9 @@ anything, and records:
   ``stain-{stain}``...), the rule that writes it, whether it is temporary, and
   the first scenario that produces it.
 
-CI runs this and fails if the committed files differ, so they cannot drift
-from the workflow. docs/gen/build.py turns them into the reference pages.
+docs/generated/ is git-ignored: Read the Docs and CI run this before every
+build, so the pages cannot drift from the workflow. docs/gen/build.py turns
+the files into the reference pages.
 """
 
 import json
