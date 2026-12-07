@@ -361,7 +361,7 @@ Give both to compare them on the same masks (the first is primary):
 pixi run spimquant /bids /output participant --seg_method aSyn=dog+s3r4k6 --object_method aSyn=watershed,components
 ```
 
-Mask-only QC (segslices, ROI montages, z-profiles, patches) is made once per seg method; object-based QC once per seg method and object method.
+Mask-only QC (segslices, ROI montages, z-profiles, patches) is made once per seg method; object-based QC once per seg method and object method.  The [segmentation QC report](segmentation_qc.md) shows every seg method and object method of a stain on one page, with the objects drawn on full-resolution crops.
 
 **Validation** (marmoset pS129 aSyn, `dog+s3r4k6`): on synthetic puncta, instances found every isolated punctum with no false seeds, and split pairs of equally bright puncta from about 4σ apart, where connected components never split them.  On real dense cortex they gave 1.4–2.3× the connected-component count, and the largest instance was ~1×10⁵ µm³ against up to 6×10⁷ µm³ for connected components.  In sparse regions 6–11% of single puncta still get two seeds, and in tight clusters some puncta remain merged, so dense-region counts are still a lower bound.  Results are independent of the chunk size.
 

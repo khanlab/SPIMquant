@@ -1668,6 +1668,17 @@ rule all_qc:
         )
         if do_coloc and config["qc_instance_seg"]
         else [],
+        # Segmentation QC report: masks and objects of every stain and method
+        inputs["spim"].expand(
+            bids(
+                root=root,
+                datatype="qc",
+                suffix="segqc.html",
+                **inputs["spim"].wildcards,
+            )
+        )
+        if do_seg and not config["no_segqc"]
+        else [],
 
 
 # merged per-region tables exist when anything is segmented or fibres are analysed
@@ -1998,6 +2009,12 @@ rule all_group:
         []
         if config["no_groupqc"]
         else os.path.join(root, "group", "qc", "groupqc.html"),
+        # defined in segqc.smk
+        (
+            os.path.join(root, "group", "qc", "segqc.html")
+            if do_seg and not config["no_segqc"]
+            else []
+        ),
 
 
 include: "rules/import.smk"
@@ -2022,6 +2039,7 @@ include: "rules/groupstats.smk"
 include: "rules/qc.smk"
 include: "rules/qcreport.smk"
 include: "rules/groupqc.smk"
+include: "rules/segqc.smk"
 include: "rules/sidecars.smk"
 include: "rules/cohort_template.smk"
 

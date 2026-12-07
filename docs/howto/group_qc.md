@@ -3,7 +3,9 @@
 The participant level writes QC figures and reports for each subject (in
 `sub-*/qc/` and `sub-*/xfm/*_regqc.html`). The group level gathers them into one
 page, `group/qc/groupqc.html`, where you can step through the subjects and
-compare them with each other.
+compare them with each other. The masks and objects of each subject are checked in
+more detail in its [segmentation QC report](segmentation_qc.md), linked among the
+subject's figures here; its group page is `group/qc/segqc.html`.
 
 ```bash
 pixi run spimquant /path/to/bids /path/to/output group --cores all

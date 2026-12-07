@@ -636,6 +636,12 @@ parse_args:
     action: store_true
     default: False
 
+  --no_segqc:
+    group: "QC"
+    help: "do not write the segmentation QC report of each subject (qc/*_segqc.html: masks and objects of every stain and method, on overview slices and full-resolution crops) nor its group page (group/qc/segqc.html)"
+    action: store_true
+    default: False
+
   --qc_roi_zoom_bg_n4:
     group: "QC"
     help: "Use n4 bias-field corrected OME-Zarr as background image in the ROI zoom montage QC figures instead of the raw SPIM (only effective when --correction_method n4) (default: %(default)s)"
@@ -1402,6 +1408,15 @@ groupqc:
   outlier_z: 3.0 # robust z-score beyond which a metric is flagged
   jacobian: true # Jacobian determinant metrics of each subject's warp
   outline_seg: null # atlas drawn as outlines (default: coarse, else roi22, else the first)
+
+segqc:
+  # overview slices per plane, in subject space at the registration level
+  slices: 7
+  crops: 8 # full-resolution crops per segmented stain (at large, dense and random objects)
+  crop_size: 256 # crop width and height, in voxels of the segmentation level
+  crop_slices: 5 # slices per crop, spread over crop_depth_um
+  crop_depth_um: 20 # depth spanned by a crop's slices (and its maximum projection)
+  image_quality: 80 # WebP quality of the embedded images
 
 # qc analysis level: a report on the raw data, without segmentation. Unlike the
 # other levels, scans do not need to have the same stains.

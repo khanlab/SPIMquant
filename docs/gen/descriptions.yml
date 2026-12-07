@@ -225,6 +225,15 @@ outputs:
     [Group QC report](../howto/group_qc.md).
   groupqc.tsv: The per-subject QC metrics and outlier flags shown in the group QC report.
   groupqc.json: This subject's QC metrics and figure paths, read by the group QC report.
+  # segmentation QC report
+  segqc.html: >-
+    Segmentation QC report: masks and objects of every segmented stain, mask
+    method and object method, on overview slices and full-resolution crops,
+    with their metrics and size distributions (in `group/qc/`: every subject,
+    with outlier flags). Not written with `--no_segqc`. See
+    [Segmentation QC report](../howto/segmentation_qc.md).
+  segqc.json: This subject's segmentation QC metrics and object size histograms, read by the group segmentation QC page.
+  segqc.tsv: The per-subject segmentation QC metrics and outlier flags shown in the group segmentation QC page.
   # dataset QC level
   qcreport.html: The dataset QC report (`qc` level).
   qcmetrics.tsv: Per-scan QC metrics shown in the report (`qc` level).
