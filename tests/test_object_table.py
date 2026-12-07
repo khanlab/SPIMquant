@@ -98,6 +98,27 @@ def test_writer_round_trip(tmp_path):
     assert pq.ParquetFile(path).metadata.row_group(0).column(0).compression == "ZSTD"
 
 
+def test_writer_buffers_blocks_into_row_groups(tmp_path):
+    """Many small blocks make a few large row groups, not one per block."""
+    path = tmp_path / "t.parquet"
+    with ObjectTableWriter(
+        path,
+        stain="NeuN",
+        seg_method="acenuc",
+        object_method="daepeaks",
+        output_properties=PROPS,
+        voxel_volume_mm3=1.0,
+        row_group_rows=100,
+    ) as w:
+        for i in range(250):
+            w.write(np.full((1, 3), i), [i], heat=[0.0], p_ace=[0.0])
+    meta = pq.ParquetFile(path).metadata
+    assert meta.num_rows == 250
+    assert meta.num_row_groups == 3
+    df = pq.read_table(path).to_pandas()
+    np.testing.assert_array_equal(df["pos_x"], np.arange(250))
+
+
 def test_writer_requires_declared_columns(tmp_path):
     with ObjectTableWriter(
         tmp_path / "t.parquet",

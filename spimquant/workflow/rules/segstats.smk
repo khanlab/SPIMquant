@@ -81,10 +81,10 @@ rule map_regionprops_to_atlas_rois:
         "subj_quant"
     threads: 1
     resources:
-        # ~1.4x the peak measured with 9.2M objects x 15 columns (7.1 GB); sized
-        # from the stain's own table, as the aggregated one is made in the same
-        # group job and has the template coordinates and, per stain with
-        # objects, the distance columns on top
+        # 1.25x the peak measured with 9.2M objects x 15 columns (7.1 GB), plus
+        # SNAKEMAKE_JOB_MB; sized from the stain's own table, as the aggregated
+        # one is made in the same group job and has the template coordinates
+        # and, per stain with objects, the distance columns on top
         mem_mb=object_table_mem_mb(
             1500,
             50,

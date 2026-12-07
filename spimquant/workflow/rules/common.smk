@@ -334,13 +334,19 @@ def _nifti_voxels(path):
 # scheduling: ~5x the density of a 4x NeuN brain (9.2M objects in 936 GB)
 OBJECTS_PER_SPIM_GB = 50000
 
+# memory of the Snakemake processes in a cluster job, which the job's mem_mb
+# must hold on top of the rule's own script: the batch step (0.2-0.9 GB in
+# sacct of the subj_quant jobs) and the job step, which loads the workflow too
+SNAKEMAKE_JOB_MB = 2000
+
 
 def point_counts_mem_mb(points, grid, grid_loaded=False):
     """mem_mb for a rule that bins a table of points into an image
-    (scripts/point_counts.py): 1 GB + 150 B per point + 12 B per voxel of the
-    output grid (28 B if the reference image is loaded too, as a template NIfTI
-    is), times the attempt, up to config max_mem_mb. About 2x the peak measured
-    on 9.2M points into the 25 um ABAv3 template (2.2 GB).
+    (scripts/point_counts.py): SNAKEMAKE_JOB_MB + 1 GB + 150 B per point + 12 B
+    per voxel of the output grid (28 B if the reference image is loaded too, as
+    a template NIfTI is), times the attempt, up to config max_mem_mb. The script
+    peaked at 2.2 GB for 9.2M points into the 25 um ABAv3 template, and 0.85 GB
+    for 4.7M points into a level-5 SPIM grid.
 
     points(wildcards, input): path of a parquet file with as many rows as there
     are points (read from its footer); if it does not exist yet, the points are
@@ -353,7 +359,10 @@ def point_counts_mem_mb(points, grid, grid_loaded=False):
             n_points = OBJECTS_PER_SPIM_GB * spim_size_gb(wildcards, 0)
         bytes_per_voxel = 28 if grid_loaded else 12
         need = (
-            1000 + 150e-6 * n_points + bytes_per_voxel * 1e-6 * grid(wildcards, input)
+            SNAKEMAKE_JOB_MB
+            + 1000
+            + 150e-6 * n_points
+            + bytes_per_voxel * 1e-6 * grid(wildcards, input)
         )
         return _cap_mem_mb(need * attempt)
 
@@ -373,8 +382,8 @@ def _parquet_shape(path):
 
 
 def object_table_mem_mb(base_mb, bytes_per_value, table, extra_cols=0):
-    """mem_mb for a rule that loads an object table whole: base_mb +
-    bytes_per_value per value (rows x (columns + extra_cols)), times the attempt,
+    """mem_mb for a rule that loads an object table whole: SNAKEMAKE_JOB_MB +
+    base_mb + bytes_per_value per value (rows x (columns + extra_cols)), times the attempt,
     up to config max_mem_mb.
 
     table(wildcards, input): path of a parquet file with the job's rows and
@@ -387,7 +396,11 @@ def object_table_mem_mb(base_mb, bytes_per_value, table, extra_cols=0):
         if shape is None:
             shape = (OBJECTS_PER_SPIM_GB * spim_size_gb(wildcards, 0), 20)
         rows, cols = shape
-        need = base_mb + bytes_per_value * 1e-6 * rows * (cols + extra_cols)
+        need = (
+            SNAKEMAKE_JOB_MB
+            + base_mb
+            + bytes_per_value * 1e-6 * rows * (cols + extra_cols)
+        )
         return _cap_mem_mb(need * attempt)
 
     return mem_mb
