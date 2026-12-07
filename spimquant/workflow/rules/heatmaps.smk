@@ -26,7 +26,8 @@ rule map_segstats_tsv_dseg_to_template_nii:
     threads: 1
     resources:
         mem_mb=2000,
-        runtime=10,
+        # 1% of jobs took 4-12 min (Snakemake start-up on NFS)
+        runtime=20,
     params:
         label_column="index",
         feature_column="{suffix}",

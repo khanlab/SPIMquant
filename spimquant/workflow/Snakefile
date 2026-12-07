@@ -300,6 +300,23 @@ else:
 include: "rules/common.smk"
 
 
+# Memory of a node as the mem_mb limit (unless --resources gives one), so that
+# Snakemake runs the jobs of a group job (e.g. the dogthresh and watershed jobs
+# of several --seg-method that share a node-local n4 image) after one another
+# when they don't fit on a node together, instead of asking for their sum
+# (2 x 272 GB, which no node has). mem_mb is local in scope: in a cluster run
+# this limits each group job, not the jobs running across the cluster. Inside a
+# Slurm group job, the limit is the memory the job was given, so its jobs only
+# run side by side as far as they fit in it.
+_mem_limit = workflow.global_resources.get("mem_mb")
+if config.get("max_mem_mb") and (_mem_limit is None or _mem_limit.raw is None):
+    _mem_limit = int(config["max_mem_mb"])
+    _slurm_mem = os.environ.get("SLURM_MEM_PER_NODE")  # MB
+    if workflow.remote_exec and _slurm_mem and _slurm_mem.isdigit():
+        _mem_limit = min(_mem_limit, int(_slurm_mem))
+    workflow.global_resources["mem_mb"] = _mem_limit
+
+
 # Stain names to treat as the same stain: ALIAS -> CANONICAL, from the config
 # (stain_synonyms: {PI: YoPro}) and --stain-synonyms PI=YoPro (CLI wins).
 stain_synonyms = dict(config.get("stain_synonyms") or {})
