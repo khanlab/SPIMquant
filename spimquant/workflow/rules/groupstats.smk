@@ -186,8 +186,8 @@ rule concat_subj_parquet:
         ),
     threads: 1
     resources:
-        mem_mb=16000,
-        runtime=10,
+        mem_mb=tabular_mem_mb(4000, 100, 8),
+        runtime=tabular_runtime(10, 3),
     script:
         "../scripts/concat_subj_parquet.py"
 
@@ -276,8 +276,8 @@ rule concat_subj_segstats:
         ),
     threads: 1
     resources:
-        mem_mb=16000,
-        runtime=10,
+        mem_mb=tabular_mem_mb(4000, 100, 4),
+        runtime=tabular_runtime(10, 3),
     script:
         "../scripts/concat_subj_segstats.py"
 
@@ -319,8 +319,8 @@ rule concat_subj_regionpropstats:
         ),
     threads: 1
     resources:
-        mem_mb=16000,
-        runtime=10,
+        mem_mb=tabular_mem_mb(4000, 100, 4),
+        runtime=tabular_runtime(10, 3),
     script:
         "../scripts/concat_subj_segstats.py"
 
