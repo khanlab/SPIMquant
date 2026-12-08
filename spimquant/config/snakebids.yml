@@ -436,7 +436,10 @@ parse_args:
       probability map that ``--seg_method acenuc`` saves (so only with
       ``acenuc``, and its default there): touching nuclei are counted
       separately.  One row per nucleus, with ``heat``, ``p_ace`` and
-      ``nvoxels`` columns.  Models per stain in ``models.daepeaks`` (other stains use its
+      ``nvoxels`` columns.  It detects nucleus centres and does not segment
+      each nucleus: its ``volume`` is the acenuc mask object holding the peak
+      divided by the peaks in it, an estimate with no shape columns.  Use it
+      for counts and density.  Models per stain in ``models.daepeaks`` (other stains use its
       ``default``, NeuN); trained on synthetic probability maps only.
       Requires a GPU.
 
