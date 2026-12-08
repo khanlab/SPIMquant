@@ -278,8 +278,8 @@ def _registration_note(method):
     }
     if via_template:
         out["via_template"] = via_template
-    if reuse_root and "transforms" in reuse_outputs:
-        out["transforms_reused_from"] = reuse_root
+    if "transforms" in reuse_roots:
+        out["transforms_reused_from"] = reuse_roots["transforms"]
     return out
 
 
