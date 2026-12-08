@@ -28,6 +28,7 @@ nav:
       - Group analysis: usage/group_analysis.md
       - Group QC report: howto/group_qc.md
       - Segmentation QC report: howto/segmentation_qc.md
+      - Landmark registration accuracy: howto/landmarks.md
       - Adding a deep-learning model: howto/deep_learning_models.md
   - Reference:
       - Output files: reference/outputs.md

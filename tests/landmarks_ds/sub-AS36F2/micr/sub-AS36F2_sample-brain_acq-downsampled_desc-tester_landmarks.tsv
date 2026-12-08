@@ -1,0 +1,6 @@
+rater	session	image	landmark	group	name	click	status	x0	y0	z0	x_um	y_um	z_um	seconds	fov_um	depth_um	tilt_deg	updated	note
+tester	1	sub-AS36F2_sample-brain_acq-downsampled_SPIM.ome.zarr	3V_dorsal_center	point3d	3V dorsal center	point	placed	48.00	70.00	60.00	4992.00	7280.00	2311.68	30	1600			2026-11-28T00:00:00Z	
+tester	1	sub-AS36F2_sample-brain_acq-downsampled_SPIM.ome.zarr	CA_lumen_center	point3d	CA lumen center	point	placed	48.00	40.00	55.00	4992.00	4160.00	2119.04	30	1600			2026-11-28T00:00:00Z	
+tester	1	sub-AS36F2_sample-brain_acq-downsampled_SPIM.ome.zarr	LV_anteromedial	point3d	LV anteromedial	point	placed	35.00	95.00	70.00	3640.00	9880.00	2696.96	30	1600			2026-11-28T00:00:00Z	
+tester	1	sub-AS36F2_sample-brain_acq-downsampled_SPIM.ome.zarr	RV_anteromedial	point3d	RV anteromedial	point	placed	61.00	95.00	70.00	6344.00	9880.00	2696.96	30	1600			2026-11-28T00:00:00Z	
+tester	1	sub-AS36F2_sample-brain_acq-downsampled_SPIM.ome.zarr	Hcrest-L	hippo	Hcrest-L	point	placed	33.00	60.00	58.00	3432.00	6240.00	2234.62	30	1600			2026-11-28T00:00:00Z	

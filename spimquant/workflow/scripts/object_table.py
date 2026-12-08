@@ -50,6 +50,11 @@ METHOD_COLUMNS = {
 
 SCHEMA_VERSION = "1.0"
 
+# Rows per parquet row group. Methods write block by block, often a few objects
+# per block; written as they come, a 4.7M-object table had 53,699 row groups,
+# a 571 MB file whose footer alone took ~800 MB to open.
+ROW_GROUP_ROWS = 1 << 19
+
 
 class ObjectTableError(ValueError):
     pass
@@ -98,7 +103,8 @@ class ObjectTableWriter:
 
     ``write(pos_xyz, nvoxels, **extra)`` takes the centroids (n x 3, mm), the
     sizes in voxels and the method's own columns (unprefixed); the volume and
-    the label columns are filled in.
+    the label columns are filled in. Blocks are buffered and written in row
+    groups of ``row_group_rows``.
     """
 
     def __init__(
@@ -110,6 +116,7 @@ class ObjectTableWriter:
         output_properties,
         voxel_volume_mm3,
         extra=None,
+        row_group_rows=ROW_GROUP_ROWS,
     ):
         self.schema = schema(object_method, output_properties, extra)
         self.core = core_names(output_properties)
@@ -123,6 +130,9 @@ class ObjectTableWriter:
         ]
         self.voxel_volume_mm3 = float(voxel_volume_mm3)
         self.n_objects = 0
+        self.row_group_rows = int(row_group_rows)
+        self._pending = []
+        self._n_pending = 0
         self._writer = pq.ParquetWriter(path, self.schema, compression="zstd")
 
     def write(self, pos_xyz, nvoxels, **extra):
@@ -145,10 +155,21 @@ class ObjectTableWriter:
             cols[method_column(self.object_method, k)] = np.asarray(
                 extra[k], dtype=np.float64
             )
-        self._writer.write_table(pa.table(cols, schema=self.schema))
+        self._pending.append(pa.table(cols, schema=self.schema))
+        self._n_pending += n
         self.n_objects += n
+        if self._n_pending >= self.row_group_rows:
+            self._flush()
+
+    def _flush(self):
+        if self._pending:
+            self._writer.write_table(
+                pa.concat_tables(self._pending), row_group_size=self.row_group_rows
+            )
+            self._pending, self._n_pending = [], 0
 
     def close(self):
+        self._flush()
         self._writer.close()
 
     def __enter__(self):

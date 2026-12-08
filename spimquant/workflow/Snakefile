@@ -62,13 +62,26 @@ if zarr_store_ext != "ozx" and _zarr_shards is not None:
     config["zarrnii_out_kwargs"]["storage_options"]["shards"] = tuple(_zarr_shards)
 
 
+# --landmarks_dir: a derivatives dataset of manual landmarks, parsed with the inputs
+_derivatives = config.get("derivatives", None)
+if config.get("landmarks_dir"):
+    _landmarks_dir = os.path.abspath(os.path.expandvars(config["landmarks_dir"]))
+    if not os.path.isdir(_landmarks_dir):
+        raise ValueError(f"--landmarks_dir {_landmarks_dir} is not a folder")
+    if _derivatives in (None, False):
+        _derivatives = [_landmarks_dir]
+    elif _derivatives is True:
+        _derivatives = [os.path.join(config["bids_dir"], "derivatives"), _landmarks_dir]
+    else:
+        _derivatives = list(_derivatives) + [_landmarks_dir]
+
 # Get input wildcards
 inputs = generate_inputs(
     bids_dir=config["bids_dir"],
     pybids_inputs=config["pybids_inputs"],
     pybidsdb_dir=config.get("pybidsdb_dir"),
     pybidsdb_reset=config.get("pybidsdb_reset"),
-    derivatives=config.get("derivatives", None),
+    derivatives=_derivatives,
     participant_label=config.get("participant_label", None),
     exclude_participant_label=config.get("exclude_participant_label", None),
     validate=not config.get("plugins.validator.skip", False),
@@ -76,6 +89,12 @@ inputs = generate_inputs(
         ["spim"]
         + (["spim_aux"] if config["aux_spim"] else [])
         + (["mri"] if config["register_to_mri"] else [])
+        + (["landmarks"] if config.get("landmarks_dir") else [])
+        + (
+            ["landmarks_mri"]
+            if config.get("landmarks_dir") and config["register_to_mri"]
+            else []
+        )
     ),
     participant_filter=config.get("participant_filter"),
 )
@@ -298,6 +317,23 @@ else:
 
 
 include: "rules/common.smk"
+
+
+# Memory of a node as the mem_mb limit (unless --resources gives one), so that
+# Snakemake runs the jobs of a group job (e.g. the dogthresh and watershed jobs
+# of several --seg-method that share a node-local n4 image) after one another
+# when they don't fit on a node together, instead of asking for their sum
+# (2 x 272 GB, which no node has). mem_mb is local in scope: in a cluster run
+# this limits each group job, not the jobs running across the cluster. Inside a
+# Slurm group job, the limit is the memory the job was given, so its jobs only
+# run side by side as far as they fit in it.
+_mem_limit = workflow.global_resources.get("mem_mb")
+if config.get("max_mem_mb") and (_mem_limit is None or _mem_limit.raw is None):
+    _mem_limit = int(config["max_mem_mb"])
+    _slurm_mem = os.environ.get("SLURM_MEM_PER_NODE")  # MB
+    if workflow.remote_exec and _slurm_mem and _slurm_mem.isdigit():
+        _mem_limit = min(_mem_limit, int(_slurm_mem))
+    workflow.global_resources["mem_mb"] = _mem_limit
 
 
 # Stain names to treat as the same stain: ALIAS -> CANONICAL, from the config
@@ -1914,6 +1950,8 @@ rule all_participant:
         (rules.all_template_spim_zarr.input if config.get("template_spim_res") else []),
         rules.all_spim_patches.input if config["save_patches"] else [],
         rules.all_imaris_crops.input if config["save_patches"] else [],
+        # defined in landmarks.smk (included below), so looked up when evaluated
+        lambda wildcards: landmark_participant_targets(),
 
 
 rule all_group_aux:
@@ -2015,6 +2053,7 @@ rule all_group:
             if do_seg and not config["no_segqc"]
             else []
         ),
+        lambda wildcards: landmark_group_targets(),
 
 
 include: "rules/import.smk"
@@ -2042,6 +2081,7 @@ include: "rules/groupqc.smk"
 include: "rules/segqc.smk"
 include: "rules/sidecars.smk"
 include: "rules/cohort_template.smk"
+include: "rules/landmarks.smk"
 
 
 if config["register_to_mri"]:

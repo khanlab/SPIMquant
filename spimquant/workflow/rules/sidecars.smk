@@ -17,7 +17,8 @@ rule create_tabular_json_sidecar_from_tsv:
     threads: 1
     resources:
         mem_mb=500,
-        runtime=5,
+        # seconds of work, but up to 5 min of Snakemake start-up on NFS
+        runtime=15,
     params:
         column_descriptions=config["column_descriptions"],
         stats_maps=config["stats_maps"],
@@ -36,7 +37,8 @@ rule create_tabular_json_sidecar_from_parquet:
     threads: 1
     resources:
         mem_mb=500,
-        runtime=5,
+        # seconds of work, but up to 5 min of Snakemake start-up on NFS
+        runtime=15,
     params:
         column_descriptions=config["column_descriptions"],
         stats_maps=config["stats_maps"],

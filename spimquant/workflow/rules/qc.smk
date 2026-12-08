@@ -236,7 +236,8 @@ rule qc_segmentation_roi_zoom:
         ),
     threads: 4
     resources:
-        mem_mb=scaled_mem_mb(4000, 4, config["segmentation_level"]),
+        # peaks: 3.4 GB for 183 GB of SPIM, 7.25 GB for 936 GB (~2.5 GB + 5 MB/GB)
+        mem_mb=scaled_mem_mb(4000, 6, config["segmentation_level"]),
         runtime=scaled_runtime(15, 0.05, config["segmentation_level"]),
     params:
         max_rois=lambda wildcards: 25 if wildcards.seg == "coarse" else 100,
