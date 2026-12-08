@@ -62,13 +62,26 @@ if zarr_store_ext != "ozx" and _zarr_shards is not None:
     config["zarrnii_out_kwargs"]["storage_options"]["shards"] = tuple(_zarr_shards)
 
 
+# --landmarks_dir: a derivatives dataset of manual landmarks, parsed with the inputs
+_derivatives = config.get("derivatives", None)
+if config.get("landmarks_dir"):
+    _landmarks_dir = os.path.abspath(os.path.expandvars(config["landmarks_dir"]))
+    if not os.path.isdir(_landmarks_dir):
+        raise ValueError(f"--landmarks_dir {_landmarks_dir} is not a folder")
+    if _derivatives in (None, False):
+        _derivatives = [_landmarks_dir]
+    elif _derivatives is True:
+        _derivatives = [os.path.join(config["bids_dir"], "derivatives"), _landmarks_dir]
+    else:
+        _derivatives = list(_derivatives) + [_landmarks_dir]
+
 # Get input wildcards
 inputs = generate_inputs(
     bids_dir=config["bids_dir"],
     pybids_inputs=config["pybids_inputs"],
     pybidsdb_dir=config.get("pybidsdb_dir"),
     pybidsdb_reset=config.get("pybidsdb_reset"),
-    derivatives=config.get("derivatives", None),
+    derivatives=_derivatives,
     participant_label=config.get("participant_label", None),
     exclude_participant_label=config.get("exclude_participant_label", None),
     validate=not config.get("plugins.validator.skip", False),
@@ -76,6 +89,12 @@ inputs = generate_inputs(
         ["spim"]
         + (["spim_aux"] if config["aux_spim"] else [])
         + (["mri"] if config["register_to_mri"] else [])
+        + (["landmarks"] if config.get("landmarks_dir") else [])
+        + (
+            ["landmarks_mri"]
+            if config.get("landmarks_dir") and config["register_to_mri"]
+            else []
+        )
     ),
     participant_filter=config.get("participant_filter"),
 )
@@ -1903,6 +1922,8 @@ rule all_participant:
         (rules.all_template_spim_zarr.input if config.get("template_spim_res") else []),
         rules.all_spim_patches.input if config["save_patches"] else [],
         rules.all_imaris_crops.input if config["save_patches"] else [],
+        # defined in landmarks.smk (included below), so looked up when evaluated
+        lambda wildcards: landmark_participant_targets(),
 
 
 rule all_group_aux:
@@ -1998,6 +2019,7 @@ rule all_group:
         []
         if config["no_groupqc"]
         else os.path.join(root, "group", "qc", "groupqc.html"),
+        lambda wildcards: landmark_group_targets(),
 
 
 include: "rules/import.smk"
@@ -2024,6 +2046,7 @@ include: "rules/qcreport.smk"
 include: "rules/groupqc.smk"
 include: "rules/sidecars.smk"
 include: "rules/cohort_template.smk"
+include: "rules/landmarks.smk"
 
 
 if config["register_to_mri"]:

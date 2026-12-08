@@ -85,6 +85,35 @@ pybids_inputs:
       - reconstruction
       - suffix
       - extension
+  # Manual landmarks placed on the SPIM scans (--landmarks_dir), from a BIDS
+  # derivatives dataset, e.g. written by the landmark page of mind-spim-qc:
+  # one *_landmarks.tsv per scan and rater (desc), with a JSON sidecar naming
+  # the template protocol the landmarks come from.
+  landmarks:
+    filters:
+      suffix: 'landmarks'
+      extension: '.tsv'
+      datatype: 'micr'
+    wildcards:
+      - subject
+      - session
+      - sample
+      - acquisition
+      - desc
+  # The same for landmarks placed on the MRI of the same brains, used with
+  # --register_to_mri: voxel indices of the MRI named by the sidecar.
+  landmarks_mri:
+    filters:
+      suffix: 'landmarks'
+      extension: '.tsv'
+      datatype: 'anat'
+    wildcards:
+      - subject
+      - session
+      - acquisition
+      - reconstruction
+      - run
+      - desc
 
 
 # Sections of --help and of the command-line reference in the docs, in this
@@ -106,6 +135,7 @@ parse_args_groups:
   "DATASET QC (qc level)": "The qc analysis level: a quick report on every scan of the dataset."
   "GROUP STATISTICS (group level)": "Region-wise models and contrasts at the group level."
   "GROUP QC (group level)": "The group QC report of all subjects (group/qc/groupqc.html)."
+  "LANDMARKS": "Registration accuracy from manual landmarks (--landmarks_dir)."
   "COMPUTE AND STORAGE": "Temporary files, memory, parallelism and storage of intermediate images."
 
 #configuration for the command-line parameters to make available
@@ -792,6 +822,25 @@ parse_args:
     help: "qc analysis level: columns of participants.tsv to show and filter by in the report, e.g. a staining protocol (default: all columns)"
     default: null
     nargs: '+'
+
+  --landmarks_dir:
+    group: "LANDMARKS"
+    help: "BIDS derivatives dataset of manual landmarks placed on the SPIM scans (sub-*/[ses-*/]micr/*_desc-<rater>_landmarks.tsv with JSON sidecars, and the template protocols in tpl-<template>/). For every scan with landmarks, the participant level writes the target registration error (TRE) of the scan's registration to --template, in template and subject space (landmarks/), and a report; the group level adds a report of all subjects (group/landmarks/), and the tune_reg level scores every method of --registration_tune_methods and compares them. With --register_to_mri, landmarks placed on the MRI (sub-*/[ses-*/]anat/) are scored too. Scans without landmarks are not affected. (default: %(default)s)"
+    type: Path
+    default: null
+
+  --landmarks_raters:
+    group: "LANDMARKS"
+    help: "Use only the landmarks of these raters (the desc entity of the *_landmarks.tsv files; default: all)"
+    nargs: '+'
+    default: null
+
+  --landmarks_compare:
+    group: "LANDMARKS"
+    help: "group analysis level: compare this run's landmark errors with those of other SPIMquant outputs, e.g. made with another --registration_method, --via-template, --reg-cohort-template or --registration_level. Each is NAME=PATH, with PATH an output folder whose participant (or tune_reg) level was run with the same landmarks. Writes group/landmarks/landmarks_compare.html. (default: %(default)s)"
+    metavar: NAME=PATH
+    nargs: '+'
+    default: null
 
   --no_groupqc:
     group: "GROUP QC (group level)"
@@ -2158,3 +2207,148 @@ column_descriptions:
   cohensd:
     LongName: Cohen's d
     Description: Effect size (Cohen's d) expressing the standardised mean difference between the two contrast groups.
+  # landmark TRE tables (landmarks/*_tre.tsv, group/landmarks/landmarks_tre.tsv)
+  subject:
+    LongName: Subject
+    Description: Subject label (BIDS sub- entity) of the scan.
+  session:
+    LongName: Session
+    Description: Session label (BIDS ses- entity) of the scan.
+  sample:
+    LongName: Sample
+    Description: Sample label (BIDS sample- entity) of the scan.
+  acq:
+    LongName: Acquisition
+    Description: Acquisition label (BIDS acq- entity) of the scan.
+  rater:
+    LongName: Rater
+    Description: Rater of the landmarks, with the rating session when it is not the first (desc entity of the landmarks file).
+  scan:
+    LongName: Scan
+    Description: The scan's BIDS entities joined with underscores.
+  landmark:
+    LongName: Landmark
+    Description: Landmark id in the template protocol.
+  group:
+    LongName: Landmark group
+    Description: Group of the landmark in the protocol (point3d, hippo, border, barrel, probe, ...).
+  click:
+    LongName: Click
+    Description: Which click of the landmark (point for single-click landmarks; pia, L4, WM for layer probes).
+  kind:
+    LongName: Landmark kind
+    Description: How the landmark is scored. point - 3D error; plane - in-plane error in a locked plane; probe and barrel - mapped only in this version.
+  in_protocol:
+    LongName: In protocol
+    Description: True if the landmark is in the template protocol named by the landmarks file.
+  x0:
+    LongName: Placed x (level-0 voxel)
+    Description: Placed position, level-0 voxel index along the image's x axis (fastest array axis; integers are voxel centres).
+    Units: voxels
+  y0:
+    LongName: Placed y (level-0 voxel)
+    Description: Placed position, level-0 voxel index along the image's y axis.
+    Units: voxels
+  z0:
+    LongName: Placed z (level-0 voxel)
+    Description: Placed position, level-0 voxel index along the image's z axis.
+    Units: voxels
+  sub_x_mm:
+    LongName: Placed x (subject world)
+    Description: Placed position in the subject world frame of the registration image (RAS), x.
+    Units: mm
+  sub_y_mm:
+    LongName: Placed y (subject world)
+    Description: Placed position in the subject world frame of the registration image (RAS), y.
+    Units: mm
+  sub_z_mm:
+    LongName: Placed z (subject world)
+    Description: Placed position in the subject world frame of the registration image (RAS), z.
+    Units: mm
+  mapped_tpl_x_mm:
+    LongName: Placement mapped to the template, x
+    Description: Placed position mapped to the template with the scan's registration (RAS), x.
+    Units: mm
+  mapped_tpl_y_mm:
+    LongName: Placement mapped to the template, y
+    Description: Placed position mapped to the template with the scan's registration (RAS), y.
+    Units: mm
+  mapped_tpl_z_mm:
+    LongName: Placement mapped to the template, z
+    Description: Placed position mapped to the template with the scan's registration (RAS), z.
+    Units: mm
+  tpl_x_mm:
+    LongName: Template point x
+    Description: The landmark's position in the template protocol (RAS), x.
+    Units: mm
+  tpl_y_mm:
+    LongName: Template point y
+    Description: The landmark's position in the template protocol (RAS), y.
+    Units: mm
+  tpl_z_mm:
+    LongName: Template point z
+    Description: The landmark's position in the template protocol (RAS), z.
+    Units: mm
+  mapped_sub_x_mm:
+    LongName: Template point mapped to the scan, x
+    Description: The template point mapped to the scan with the scan's registration (subject world, RAS), x.
+    Units: mm
+  mapped_sub_y_mm:
+    LongName: Template point mapped to the scan, y
+    Description: The template point mapped to the scan with the scan's registration (subject world, RAS), y.
+    Units: mm
+  mapped_sub_z_mm:
+    LongName: Template point mapped to the scan, z
+    Description: The template point mapped to the scan with the scan's registration (subject world, RAS), z.
+    Units: mm
+  tre_template_um:
+    LongName: TRE in template space
+    Description: Distance between the placement mapped to the template and the template point (in-plane only for locked-plane landmarks).
+    Units: um
+  tre_subject_um:
+    LongName: TRE in subject space
+    Description: Distance between the template point mapped to the scan and the placement (in-plane only for locked-plane landmarks).
+    Units: um
+  dR_um:
+    LongName: Error towards right
+    Description: Template-space error along R (placement mapped to the template minus the template point).
+    Units: um
+  dA_um:
+    LongName: Error towards anterior
+    Description: Template-space error along A (placement mapped to the template minus the template point).
+    Units: um
+  dS_um:
+    LongName: Error towards superior
+    Description: Template-space error along S (placement mapped to the template minus the template point).
+    Units: um
+  off_plane_um:
+    LongName: Off-plane offset
+    Description: Locked-plane landmarks - offset of the mapped placement along the plane's normal (not part of the TRE).
+    Units: um
+  modality:
+    LongName: Image the landmarks were placed on
+    Description: SPIM (the lightsheet scan) or MRI (the subject's MRI, --register_to_mri).
+  method:
+    LongName: Registration method
+    Description: The registration scored (desc- of the warps; in comparisons, the run or method compared).
+  mri_spim_um:
+    LongName: MRI to SPIM error
+    Description: MRI landmarks - distance between the MRI placement mapped to the SPIM scan and the same landmark placed on the SPIM scan (MRI-to-SPIM registration only).
+    Units: um
+  spim_mri_um:
+    LongName: SPIM to MRI error
+    Description: MRI landmarks - distance between the SPIM placement mapped to the MRI and the MRI placement.
+    Units: um
+  inverse_residual_um:
+    LongName: Inverse consistency residual
+    Description: Distance a placement moves when mapped to the template and back; a floor for both TRE values.
+    Units: um
+  scored:
+    LongName: Scored
+    Description: True if the click has a TRE (in the protocol, a point or locked-plane landmark).
+  inside_sub2tpl:
+    LongName: Inside the subject-to-template field
+    Description: False if the placement is outside the warp's field, where it gets no displacement.
+  inside_tpl2sub:
+    LongName: Inside the template-to-subject field
+    Description: False if the template point is outside the warp's field, where it gets no displacement.

@@ -130,3 +130,29 @@ scenarios:
     # a cohort template needs 2+ subjects
     prepare: *second_subject
     args: [--reg_cohort_template]
+
+  - name: landmarks
+    label: Landmark registration accuracy
+    flags: --landmarks_dir
+    args: [--landmarks_dir, tests/landmarks_ds]
+
+  - name: landmarks_group
+    label: Landmark registration accuracy, group level
+    flags: --landmarks_dir
+    level: group
+    rulegraph: false
+    args: [--landmarks_dir, tests/landmarks_ds]
+
+  - name: landmarks_mri
+    label: Landmarks on the subject's MRI
+    flags: --landmarks_dir --register_to_mri
+    bids: tests/bids_ds_withmri
+    rulegraph: false
+    args: [--landmarks_dir, tests/landmarks_ds, --register_to_mri]
+
+  - name: landmarks_tune
+    label: Landmark errors of each registration method
+    flags: --landmarks_dir (tune_reg level)
+    level: tune_reg
+    rulegraph: false
+    args: [--landmarks_dir, tests/landmarks_ds, --registration_tune_methods, greedy, ants]

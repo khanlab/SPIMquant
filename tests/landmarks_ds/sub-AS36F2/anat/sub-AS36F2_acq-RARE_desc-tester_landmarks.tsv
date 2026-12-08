@@ -1,0 +1,6 @@
+rater	session	image	landmark	group	name	click	status	x0	y0	z0	x_um	y_um	z_um	seconds	fov_um	depth_um	tilt_deg	updated	note
+tester	1	sub-AS36F2_acq-RARE_T2w.nii.gz	3V_dorsal_center	point3d	3V dorsal center	point	placed	40.00	60.00	30.00				30	1600			2026-11-28T00:00:00Z	
+tester	1	sub-AS36F2_acq-RARE_T2w.nii.gz	CA_lumen_center	point3d	CA lumen center	point	placed	42.00	62.00	31.00				30	1600			2026-11-28T00:00:00Z	
+tester	1	sub-AS36F2_acq-RARE_T2w.nii.gz	LV_anteromedial	point3d	LV anteromedial	point	placed	44.00	64.00	32.00				30	1600			2026-11-28T00:00:00Z	
+tester	1	sub-AS36F2_acq-RARE_T2w.nii.gz	RV_anteromedial	point3d	RV anteromedial	point	placed	46.00	66.00	33.00				30	1600			2026-11-28T00:00:00Z	
+tester	1	sub-AS36F2_acq-RARE_T2w.nii.gz	Hcrest-L	hippo	Hcrest-L	point	placed	48.00	68.00	34.00				30	1600			2026-11-28T00:00:00Z	

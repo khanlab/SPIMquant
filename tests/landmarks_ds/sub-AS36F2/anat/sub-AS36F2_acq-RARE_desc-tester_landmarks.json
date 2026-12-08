@@ -1,0 +1,10 @@
+{
+ "Description": "Test MRI landmarks (made-up positions)",
+ "Sources": [
+  "sub-AS36F2_acq-RARE_T2w.nii.gz"
+ ],
+ "Protocol": "test-v0",
+ "Rater": "tester",
+ "Session": "1",
+ "CoordinateSpace": "voxel index (i, j, k) of the image, first voxel 0"
+}

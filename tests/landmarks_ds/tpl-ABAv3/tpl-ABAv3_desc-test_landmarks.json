@@ -1,0 +1,120 @@
+{
+ "protocol": "test-v0",
+ "version": 2,
+ "space": "template",
+ "template": "ABAv3",
+ "template_image": "tpl-ABAv3_anat.nii.gz",
+ "landmarks": [
+  {
+   "id": "3V_dorsal_center",
+   "name": "3V dorsal center",
+   "group": "point3d",
+   "hemi": "",
+   "definition": "3V dorsal center (imported from 3D Slicer; definition to be written). Match the template thumbnail.",
+   "template_mm": [
+    0.0178,
+    -0.965,
+    2.0
+   ],
+   "view": {
+    "kind": "ortho"
+   },
+   "clicks": [
+    "point"
+   ]
+  },
+  {
+   "id": "CA_lumen_center",
+   "name": "CA lumen center",
+   "group": "point3d",
+   "hemi": "",
+   "definition": "CA lumen center (imported from 3D Slicer; definition to be written). Match the template thumbnail.",
+   "template_mm": [
+    0.0178,
+    -4.7797,
+    1.95
+   ],
+   "view": {
+    "kind": "ortho"
+   },
+   "clicks": [
+    "point"
+   ]
+  },
+  {
+   "id": "LV_anteromedial",
+   "name": "LV anteromedial",
+   "group": "point3d",
+   "hemi": "L",
+   "definition": "LV anteromedial (imported from 3D Slicer; definition to be written). Match the template thumbnail.",
+   "template_mm": [
+    -0.764,
+    1.1803,
+    1.125
+   ],
+   "view": {
+    "kind": "ortho"
+   },
+   "clicks": [
+    "point"
+   ]
+  },
+  {
+   "id": "RV_anteromedial",
+   "name": "RV anteromedial",
+   "group": "point3d",
+   "hemi": "R",
+   "definition": "RV anteromedial (imported from 3D Slicer; definition to be written). Match the template thumbnail.",
+   "template_mm": [
+    0.6838,
+    1.1542,
+    1.275
+   ],
+   "view": {
+    "kind": "ortho"
+   },
+   "clicks": [
+    "point"
+   ]
+  },
+  {
+   "id": "Hcrest-L",
+   "name": "hippocampus crest L",
+   "group": "hippo",
+   "definition": "Dentate gyrus crest: the apex where the upper (suprapyramidal) and lower (infrapyramidal) blades of the granule cell layer meet, on its medial side. Locked coronal plane (template y = -2.2 mm): click in this plane only.",
+   "template_mm": [
+    -0.95,
+    -2.2,
+    2.675
+   ],
+   "view": {
+    "kind": "plane",
+    "normal": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "u": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "v": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "locked": true
+   },
+   "clicks": [
+    "point"
+   ],
+   "hemi": "L",
+   "plane_normal_tpl": [
+    0,
+    1,
+    0
+   ]
+  }
+ ]
+}
