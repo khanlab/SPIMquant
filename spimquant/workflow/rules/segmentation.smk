@@ -479,7 +479,8 @@ rule dogthresh:
         # briefly on a 250 GB marmoset hemisphere.)
         mem_mb=scaled_mem_mb(160000, 120),
         disk_mb=2097152,
-        runtime=scaled_runtime(60, 0.25),
+        # ~175 min for 936-990 GB brains
+        runtime=scaled_runtime(60, 0.15),
     params:
         dask_threads_per_worker=4,
         dask_reserve_mb=lambda wildcards: scaled_mem_mb(16000, 120)(wildcards, 1),

@@ -115,7 +115,8 @@ rule compute_instance_regionprops:
         # (~0.4 GB serialised for 31k blocks), reserved with the script's
         # memory.
         mem_mb=scaled_mem_mb(208000, 40, config["segmentation_level"]),
-        runtime=scaled_runtime(60, 0.25, config["segmentation_level"]),
+        # 341 and 356 min for 936 and 990 GB brains (4.7M and 6.0M objects)
+        runtime=scaled_runtime(60, 0.35, config["segmentation_level"]),
     params:
         dask_threads_per_worker=config["instance_threads_per_worker"],
         dask_reserve_mb=lambda wildcards: scaled_mem_mb(
