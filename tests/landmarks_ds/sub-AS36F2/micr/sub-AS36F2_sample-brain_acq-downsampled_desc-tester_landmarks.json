@@ -1,0 +1,10 @@
+{
+ "Description": "Test placements",
+ "Sources": [
+  "sub-AS36F2_sample-brain_acq-downsampled_SPIM.ome.zarr"
+ ],
+ "Protocol": "test-v0",
+ "Rater": "tester",
+ "Session": "1",
+ "CoordinateSpace": "level-0 voxel index (x0, y0, z0) of the image; x is the fastest array axis; integers are voxel centres"
+}

@@ -79,6 +79,7 @@ folders:
   resources: Downloaded model weights.
   dataset-qc: The dataset QC report and its per-scan metrics (`qc` level), under `qc/`.
   cohort_template: The cohort template, its atlases and warps (`--reg_cohort_template`, `cohort_template` level).
+  landmarks: Target registration error of manual landmarks (`--landmarks_dir`), per rater, and its report.
 
 # Output files, keyed by the last part of the file name (the suffix and
 # extension; `{stain}` matches any stain name). The entities before it (stain-, level-, desc-...) are listed
@@ -225,6 +226,43 @@ outputs:
     [Group QC report](../howto/group_qc.md).
   groupqc.tsv: The per-subject QC metrics and outlier flags shown in the group QC report.
   groupqc.json: This subject's QC metrics and figure paths, read by the group QC report.
+  tre.tsv: >-
+    Target registration error of one rater's landmarks on the scan
+    (`desc-<rater>`), one row per click: the placement (level-0 voxel index
+    and subject world mm), its position mapped to the template, the template
+    point mapped to the scan, the error in template and subject space (µm;
+    in-plane for locked-plane landmarks) and the warps' inverse consistency.
+    In `group/landmarks/`, the same for every scan and rater.
+  tre.json: Column descriptions of the TRE table.
+  tresummary.json: >-
+    Summary of one rater's landmarks on the scan: median, quartiles,
+    90th percentile and maximum TRE in template and subject space, the
+    protocol, the frames used, and landmarks not in the protocol or outside
+    the warps' fields.
+  landmarks.html: >-
+    Landmark report: TRE per landmark with crops of the scan and the template
+    at each placement (per scan and rater), or across all scans and raters
+    with a map of the median TRE per landmark (`group/landmarks/`).
+  mritre.tsv: >-
+    As tre.tsv, for one rater's landmarks placed on the subject's MRI
+    (`--register_to_mri`): positions are MRI voxel indices, the template error
+    goes through the MRI-to-SPIM and SPIM-to-template warps, and `mri_spim_um`
+    compares each MRI landmark with the same landmark placed on the SPIM scan.
+  mritre.json: Column descriptions of the MRI TRE table.
+  mritresummary.json: Summary of one rater's MRI landmarks, as tresummary.json, with the MRI-to-SPIM error.
+  mrilandmarks.html: Landmark report of the MRI landmarks, with crops of the MRI and the template.
+  landmarks_methods.html: >-
+    Registration methods compared on the same landmarks (`tune_reg` level,
+    `--landmarks_dir`): errors per method, paired differences to
+    `--registration_method` with intervals that resample scans, and errors by
+    scan and landmark.
+  landmarks_methods.tsv: Every scored click of every method compared (`tune_reg` level).
+  landmarks_methods.json: Column descriptions of the methods table.
+  landmarks_compare.html: >-
+    This run compared with other SPIMquant outputs (`--landmarks_compare`) on
+    the same landmarks, as landmarks_methods.html.
+  landmarks_compare.tsv: Every scored click of every run compared (`--landmarks_compare`).
+  landmarks_compare.json: Column descriptions of the comparison table.
   # dataset QC level
   qcreport.html: The dataset QC report (`qc` level).
   qcmetrics.tsv: Per-scan QC metrics shown in the report (`qc` level).
