@@ -426,6 +426,17 @@ parse_args:
       mask at ``segmentation_level`` is that prediction upsampled.  Requires
       a GPU.
 
+      ``acenuc`` – nucleus probability from ACE (Attarpour et al., Nature
+      Methods 22, 600-611, 2025, doi:10.1038/s41592-024-02583-1; the UNet +
+      UNETR ensemble distributed with MIRACL) fine-tuned per stain (``models.acenuc`` in the config; NeuN so
+      far, and other stains use its ``default``, NeuN), on the models' own grid (``acenuc_voxel_um``, 1.95 x 1.95 x 2.75
+      µm for the 4x lightsheet data) and raw intensities.  Saves the
+      probability map; the mask is p >= 0.5.  Its nuclei are counted with
+      ``--object_method daepeaks`` (its default).  Runs only inside the
+      stain's inference mask (``--inference_regions``,
+      ``--inference_exclude_regions``; for NeuN by default the brain without
+      the hippocampus proper and the cerebellum).  Validated in cortex only.  Requires a GPU.
+
       The object method is set separately (``--object_method``); the old
       ``+inst`` suffix is rejected.
     metavar: SPEC
@@ -447,14 +458,64 @@ parse_args:
 
       ``watershed`` – seeded watershed of the mask, seeded at peaks of the
       smoothed bias-corrected image, so touching cells or puncta are counted
-      separately (e.g. ``Iba1=watershed``).  Adds seed position, intensity
-      and elongation columns.  Needs about twice the memory of
+      separately (e.g. ``Iba1=watershed``).  Adds ``watershed_`` seed
+      position, intensity and elongation columns.  Needs about twice the memory of
       ``components``.  See the ``instance_*`` config keys.
+
+      ``daepeaks`` – nuclei as the peaks of a centre DAE run on the
+      probability map that ``--seg_method acenuc`` saves (so only with
+      ``acenuc``, and its default there): touching nuclei are counted
+      separately.  One row per nucleus, with ``daepeaks_heat`` and
+      ``daepeaks_p_ace`` columns.  It detects nucleus centres and does not
+      segment each nucleus: its ``nvoxels`` is the acenuc mask object holding
+      the peak divided by the peaks in it, counted on the models' grid, so
+      its ``volume`` is an estimate with no shape columns.  Use it for counts
+      and density.  Models per stain in ``models.daepeaks`` (other stains use
+      its ``default``, NeuN); trained on synthetic probability maps only.
+      Requires a GPU.
 
       ``none`` – no objects: only field fraction and volume for that stain.
     metavar: SPEC
     default: null
     nargs: '+'
+
+  --inference_regions:
+    group: "SEGMENTATION"
+    help: >
+      Run a stain's deep-learning models (``lantern``, ``acenuc`` /
+      ``daepeaks``, and vesselFM for the vessel stain) only in these atlas
+      regions instead of the whole brain: ``STAIN=REGION[,REGION...]``, or a
+      bare ``REGION[,...]`` for every stain not named (same precedence as
+      ``--seg_method``).  Each region is ``[SEG:]NAME``: a name, abbreviation
+      or label index of the atlas segmentation SEG (default
+      ``inference_regions_seg``, ``coarse``), e.g. ``NeuN=Isocortex``,
+      ``"NeuN=Olfactory areas,mid:CA"``.  Quote names with spaces.  Without a
+      hemisphere prefix a name means both hemispheres; ``L_`` / ``R_`` selects
+      one.  The regions are grown by ``inference_region_margin_um`` so
+      registration error does not clip objects at their edge.  Naming a region
+      that is excluded by default (``--inference_exclude_regions``) includes
+      it.  ``STAIN=none``: whole brain.  Methods that do not run a model
+      (gmm, otsu, ...) ignore it.  (default: whole brain)
+    metavar: SPEC
+    nargs: '+'
+    default:
+
+  --inference_exclude_regions:
+    group: "SEGMENTATION"
+    help: >
+      Never run a stain's deep-learning models in these atlas regions (same
+      ``STAIN=REGION[,...]`` syntax as ``--inference_regions``; exact atlas
+      boundary).  An exclusion given here wins over an inclusion.  The
+      fraction of each region that was analysed is the ``coverage`` column of
+      that stain's region tables.  ``STAIN=none``: exclude nothing.  A stain
+      not named keeps its defaults (``inference_default_exclude_regions`` in
+      the config: for NeuN the hippocampal region -- Ammon's horn, dentate
+      gyrus, fasciola cinerea, induseum griseum -- and the cerebellum, where
+      nuclei are too dense to resolve on acenuc's grid; the entorhinal cortex
+      and subiculum are kept).
+    metavar: SPEC
+    nargs: '+'
+    default:
 
   --gpu:
     group: "SEGMENTATION"
@@ -464,8 +525,9 @@ parse_args:
       ``gpu`` pixi environment; this reflects the environment rather than the
       machine, so it also holds on a GPU-less submit node.  Without a GPU, a
       GPU method that is a built-in default is replaced by its CPU fallback
-      (``gpu_seg_method_fallbacks`` in the config), and one given in
-      ``--seg_method`` is an error.  ``yes`` / ``no`` override the check.
+      (``gpu_seg_method_fallbacks`` and ``gpu_object_method_fallbacks`` in the
+      config), and one given in ``--seg_method`` / ``--object_method`` is an
+      error.  ``yes`` / ``no`` override the check.
       (default: %(default)s)
     choices:
       - auto
@@ -606,6 +668,12 @@ parse_args:
     action: store_true
     default: False
 
+  --no_segqc:
+    group: "QC"
+    help: "do not write the segmentation QC report of each subject (qc/*_segqc.html: masks and objects of every stain and method, on overview slices and full-resolution crops) nor its group page (group/qc/segqc.html)"
+    action: store_true
+    default: False
+
   --qc_roi_zoom_bg_n4:
     group: "QC"
     help: "Use n4 bias-field corrected OME-Zarr as background image in the ROI zoom montage QC figures instead of the raw SPIM (only effective when --correction_method n4) (default: %(default)s)"
@@ -697,7 +765,7 @@ parse_args:
 
   --aux_min_coverage:
     group: "MULTIPLE SCANS"
-    help: "In the group statistics of additional scans (--aux_spim), which are computed separately for each acquisition, a region's metrics are only used for scans whose field of view covers at least this fraction of the region (the coverage column of their mergedsegstats.tsv). (default: %(default)s)"
+    help: "In the group statistics, a region's metrics are only used for scans that analysed at least this fraction of the region: for additional scans (--aux_spim, computed separately for each acquisition) the fraction their field of view covers (the coverage column of their mergedsegstats.tsv); for a stain whose deep-learning model ran only in some regions (--inference_regions, --inference_exclude_regions) the fraction inside its inference mask (the STAIN+coverage column), for that stain's metrics. (default: %(default)s)"
     type: float
     default: 0.5
 
@@ -1335,17 +1403,48 @@ templates:
         from: https://zenodo.org/records/24570359/files/tpl-CD31_from-ABAv3_to-CD31_desc-antsMulti_xfm.nii.gz
         to: https://zenodo.org/records/24570359/files/tpl-CD31_from-CD31_to-ABAv3_desc-antsMulti_xfm.nii.gz
 
+# Deep-learning models. Each has a role: ``mask`` (a mask method, run by
+# --seg_method or the vessel step: writes the stain's probability / mask) or
+# ``objects`` (an object method, run by --object_method: instances or centres
+# for counts and per-object quantification). The start-up check rejects a
+# model used in the other role. Weights are a URL (fetched once with
+# storage()) or a local path. A model with per-stain weights lists them under
+# ``stains``; ``default`` names the entry used by a stain without its own
+# (null: such a stain is an error). The model each stain uses is printed at
+# start-up; outputs keep the stain's own name.
 models:
-  vesselfm: https://huggingface.co/bwittmann/vesselFM/resolve/main/vesselFM_base.pt
-  # URL template for one fold of a LANTERN ensemble. {name} and {revision}
-  # come from --lantern_config (<name>[@<revision>], revision defaults to
-  # main), {fold} from 0..plaque_n_folds-1. Every apooladi/lantern-* repo
-  # follows the lantern-ki3-abeta layout, so this one template covers all of
-  # them.
-  lantern: https://huggingface.co/apooladi/lantern-{name}/resolve/{revision}/fold{fold}/seg_model.pt
+  vesselfm:
+    role: mask
+    url: https://huggingface.co/bwittmann/vesselFM/resolve/main/vesselFM_base.pt
+  lantern:
+    role: mask
+    # URL template for one fold of a LANTERN ensemble. {name} and {revision}
+    # come from --lantern_config (<name>[@<revision>], revision defaults to
+    # main), {fold} from 0..plaque_n_folds-1. Every apooladi/lantern-* repo
+    # follows the lantern-ki3-abeta layout, so this one template covers all of
+    # them.
+    url: https://huggingface.co/apooladi/lantern-{name}/resolve/{revision}/fold{fold}/seg_model.pt
+  # --seg_method STAIN=acenuc: ACE (UNet + UNETR ensemble distributed with
+  # MIRACL; Attarpour et al., Nat Methods 2025, doi:10.1038/s41592-024-02583-1)
+  # fine-tuned per stain. The fine-tuned weights are a modified version of
+  # MIRACL's GPL-3.0 weights; until they are published (GPL-3.0, on Hugging
+  # Face, see docs/howto/segmentation.md) these are paths on the Khan lab cluster.
+  acenuc:
+    role: mask
+    default: NeuN
+    stains:
+      NeuN:
+        # ACE fine-tuned on NeuN (strat pseudo-labels + STopo w 1e-3, control DAE)
+        unet: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/ace/ft_neun_ctrl_strat_stopo_w1e-3/unet.pth
+        unetr: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/ace/ft_neun_ctrl_strat_stopo_w1e-3/unetr.pth
+  # --object_method STAIN=daepeaks: centre DAE trained on synthetic probability
+  # maps only (MIT), exported with spim-adapt dae_centres/export_spimquant.py.
+  daepeaks:
+    role: objects
+    default: NeuN
+    stains:
+      NeuN: /nfs/khan/trainees/msalma29/MIND/spim-adapt/resources/dae/centre_dae_c1b_wmse_spimquant.pt
 
-
-  
 templatereg:
   desc: N4brain
 
@@ -1360,6 +1459,15 @@ groupqc:
   outlier_z: 3.0 # robust z-score beyond which a metric is flagged
   jacobian: true # Jacobian determinant metrics of each subject's warp
   outline_seg: null # atlas drawn as outlines (default: coarse, else roi22, else the first)
+
+segqc:
+  # overview slices per plane, in subject space at the registration level
+  slices: 7
+  crops: 8 # full-resolution crops per segmented stain (at large, dense and random objects)
+  crop_size: 256 # crop width and height, in voxels of the segmentation level
+  crop_slices: 5 # slices per crop, spread over crop_depth_um
+  crop_depth_um: 20 # depth spanned by a crop's slices (and its maximum projection)
+  image_quality: 80 # WebP quality of the embedded images
 
 # qc analysis level: a report on the raw data, without segmentation. Unlike the
 # other levels, scans do not need to have the same stains.
@@ -1796,6 +1904,61 @@ object_method_defaults:
 # command line is an error. Add new GPU models here.
 gpu_seg_method_fallbacks:
   lantern: gmm+n3k1
+  acenuc: gmm+n3k1
+gpu_object_method_fallbacks:
+  daepeaks: components
+
+# acenuc (--seg_method STAIN=acenuc; weights in models.acenuc): settings.
+# The models' grid, x y z in um (the 4x lightsheet data with x-y binned 2 x 2).
+# Reached from the coarsest pyramid level at or below acenuc_level by integer
+# block averaging: level 0 binned (1, 2, 2) for an Imaris pyramid that halves z
+# too, level 1 as is for one that halves only x-y. Outputs on it are named
+# level-1p95x1p95x2p75um.
+acenuc_voxel_um: [1.95, 1.95, 2.75]
+acenuc_level: 1
+# How that grid is read (identical voxels, checked on M11): zarrnii = zarrnii's
+# downsample on each block's crop; binned = dask coarsen, float32 mean floored.
+acenuc_reader: zarrnii
+# Blocks (each scaled by the 0.05 / 99.95 percentiles of its own core, ACE's
+# normalisation) and the halo read around them, in voxels.
+acenuc_block: 512
+acenuc_halo: 32
+# Optimisation under test: 2 GPUs (with ~12 blocks in flight), bf16 / matmul TF32,
+# larger batches. These defaults (1 GPU, float32) stay until a setting is shown to
+# give the same nuclei faster.
+acenuc_batch_size: 4
+acenuc_n_gpus: 1
+# Blocks in flight (being read, waiting for a GPU, or on one). Reading Imaris
+# level 0 over NFS is ~1 min per block per reader against ~30 s of GPU, so
+# several must overlap. Each holds ~4-5 GB.
+acenuc_blocks_in_flight: 6
+# The p >= threshold mask (field fraction, QC, generic object methods).
+acenuc_mask_threshold: 0.5
+# Inference masks (--inference_regions, --inference_exclude_regions): atlas used
+# for region names without a SEG: prefix, and the margin kept around included
+# regions so registration error does not clip objects at their edge.
+inference_regions_seg: coarse
+inference_region_margin_um: 100
+# Regions each stain's deep-learning models skip unless --inference_exclude_regions
+# names the stain (STAIN=none: none). NeuN (acenuc): the hippocampal region (CA,
+# DG, FC, IG) and the cerebellum, where nuclei are too dense to resolve on the
+# acenuc grid. The atlases are flat: the hippocampal region is only separate from
+# the entorhinal cortex / subiculum (RHP) in "mid".
+inference_default_exclude_regions:
+  NeuN:
+    - mid:CA
+    - mid:DG
+    - mid:FC
+    - mid:IG
+    - coarse:CB
+
+# daepeaks (--object_method STAIN=daepeaks; weights in models.daepeaks):
+# threshold and radius default to the checkpoint's readout (0.4, 3 um) when null.
+daepeaks_threshold: null
+daepeaks_radius_um: null
+daepeaks_batch_size: 4
+daepeaks_n_gpus: 1
+daepeaks_blocks_in_flight: 6
 
 # Signed distance transforms of these stains' primary masks are sampled at every
 # object (column <stain>_sdt, mm). The vessel stain is always included when
@@ -1877,7 +2040,7 @@ column_descriptions:
     Description: Short abbreviation of the brain atlas region name.
   nvoxels:
     LongName: Number of voxels
-    Description: Total number of foreground voxels belonging to the segmented object or region.
+    Description: Total number of foreground voxels belonging to the segmented object or region, on the grid the object method ran on (segmentation_level, or the models' grid for daepeaks). Compare sizes across methods with volume.
     Units: voxels
   count:
     LongName: Object count
@@ -1896,7 +2059,7 @@ column_descriptions:
     Description: Mask method (--seg_method) the object was segmented with.
   object_method:
     LongName: Object method
-    Description: How the mask was split into objects (--object_method), watershed or components.
+    Description: How the mask was split into objects (--object_method), components, watershed or daepeaks.
   dist:
     LongName: Distance to nearest object
     Description: Distance from the object centroid to the nearest centroid of an object of this stain (the nearest other object for objects of the same stain).
@@ -1938,34 +2101,43 @@ column_descriptions:
     LongName: Centroid z-coordinate (subject space)
     Description: Z-axis coordinate of the object centroid in subject physical space.
     Units: mm
-  seed_x:
+  # columns of one object method are prefixed with its name (object_table.py)
+  watershed_seed_x:
     LongName: Seed x-coordinate (subject space)
-    Description: X-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method inst only.
+    Description: X-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method watershed only.
     Units: mm
-  seed_y:
+  watershed_seed_y:
     LongName: Seed y-coordinate (subject space)
-    Description: Y-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method inst only.
+    Description: Y-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method watershed only.
     Units: mm
-  seed_z:
+  watershed_seed_z:
     LongName: Seed z-coordinate (subject space)
-    Description: Z-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method inst only.
+    Description: Z-axis coordinate of the instance's seed (the intensity peak it was grown from), --object_method watershed only.
     Units: mm
-  mean_intensity:
+  watershed_mean_intensity:
     LongName: Mean intensity
-    Description: Mean bias-corrected intensity over the instance's voxels, --object_method inst only.
+    Description: Mean bias-corrected intensity over the instance's voxels, --object_method watershed only.
     Units: arbitrary
-  max_intensity:
+  watershed_max_intensity:
     LongName: Maximum intensity
-    Description: Maximum bias-corrected intensity over the instance's voxels, --object_method inst only.
+    Description: Maximum bias-corrected intensity over the instance's voxels, --object_method watershed only.
     Units: arbitrary
-  peak_intensity:
+  watershed_peak_intensity:
     LongName: Peak intensity
-    Description: Smoothed (instance_sigma_um) bias-corrected intensity at the instance's seed, --object_method inst only.
+    Description: Smoothed (instance_sigma_um) bias-corrected intensity at the instance's seed, --object_method watershed only.
     Units: arbitrary
-  elongation:
+  watershed_elongation:
     LongName: Elongation
-    Description: Square root of the ratio of the largest to smallest eigenvalue of the instance's second-moment matrix in physical units; 1 for a sphere, large for neurite-like segments. --object_method inst only.
+    Description: Square root of the ratio of the largest to smallest eigenvalue of the instance's second-moment matrix in physical units; 1 for a sphere, large for neurite-like segments. --object_method watershed only.
     Units: ratio
+  daepeaks_heat:
+    LongName: Centre heatmap value
+    Description: Value of the centre DAE's heatmap at the nucleus peak (0-1), --object_method daepeaks only.
+    Units: probability
+  daepeaks_p_ace:
+    LongName: ACE probability
+    Description: acenuc (ACE) nucleus probability at the nucleus peak (0-1), --object_method daepeaks only.
+    Units: probability
   template_x:
     LongName: Centroid x-coordinate (template space)
     Description: X-axis coordinate of the object centroid after transformation to template space.

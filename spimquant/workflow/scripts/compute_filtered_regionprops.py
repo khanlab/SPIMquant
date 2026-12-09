@@ -11,6 +11,7 @@ from contextlib import contextmanager
 import numpy as np
 import pandas as pd
 from dask_setup import get_dask_client
+from object_table import standardize, write_sidecar
 from zarrnii import ZarrNii
 
 
@@ -37,10 +38,26 @@ if __name__ == "__main__":
                 region_filters=snakemake.params.region_filters,
                 output_properties=snakemake.params.output_properties,
             )
-            voxel_volume_mm3 = float(np.prod([float(z) for z in znimg.get_zooms()]))
+            zooms_mm = [float(z) for z in znimg.get_zooms(axes_order="XYZ")]
 
-    # physical object volume, so sizes compare across scans and resolutions
-    nvox = snakemake.params.output_properties.get("area", "area")
-    df = pd.read_parquet(snakemake.output.regionprops_parquet)
-    df["volume"] = df[nvox].astype("float64") * voxel_volume_mm3
-    df.to_parquet(snakemake.output.regionprops_parquet, index=False)
+    params = snakemake.params
+    df = standardize(
+        pd.read_parquet(snakemake.output.regionprops_parquet),
+        stain=snakemake.wildcards.stain,
+        seg_method=snakemake.wildcards.desc,
+        object_method="components",
+        output_properties=params.output_properties,
+        voxel_volume_mm3=float(np.prod(zooms_mm)),
+    )
+    df.to_parquet(snakemake.output.regionprops_parquet, index=False, compression="zstd")
+    write_sidecar(
+        snakemake.output.sidecar_json,
+        list(df.columns),
+        params.column_descriptions,
+        stain=snakemake.wildcards.stain,
+        seg_method=snakemake.wildcards.desc,
+        object_method="components",
+        voxel_size_um=[z * 1000.0 for z in zooms_mm],
+        n_objects=len(df),
+        parameters={"region_filters": params.region_filters},
+    )

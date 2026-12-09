@@ -1,3 +1,9 @@
+# the object methods write their tables' sidecars themselves (with the
+# method's parameters), not the generic column-only sidecar rule
+ruleorder: compute_filtered_regionprops > create_tabular_json_sidecar_from_parquet
+ruleorder: compute_instance_regionprops > create_tabular_json_sidecar_from_parquet
+
+
 rule compute_filtered_regionprops:
     """Objects as connected components of the mask (--object_method components)."""
     input:
@@ -11,16 +17,23 @@ rule compute_filtered_regionprops:
             **inputs["spim"].wildcards,
         ),
     output:
-        regionprops_parquet=temp(
-            bids(
-                root=root,
-                datatype="tabular",
-                stain="{stain}",
-                desc="{desc}",
-                obj="components",
-                suffix="regionprops.parquet",
-                **inputs["spim"].wildcards,
-            )
+        regionprops_parquet=bids(
+            root=root,
+            datatype="tabular",
+            stain="{stain}",
+            desc="{desc}",
+            obj="components",
+            suffix="regionprops.parquet",
+            **inputs["spim"].wildcards,
+        ),
+        sidecar_json=bids(
+            root=root,
+            datatype="tabular",
+            stain="{stain}",
+            desc="{desc}",
+            obj="components",
+            suffix="regionprops.json",
+            **inputs["spim"].wildcards,
         ),
     threads: 64 if config["dask_scheduler"] == "distributed" else 32
     resources:
@@ -33,6 +46,7 @@ rule compute_filtered_regionprops:
             "regionprop_filters"
         ].get(wildcards.stain, config["regionprop_filters"]),
         output_properties=config["regionprop_outputs"],
+        column_descriptions=config["column_descriptions"],
     script:
         "../scripts/compute_filtered_regionprops.py"
 
@@ -43,10 +57,10 @@ rule compute_instance_regionprops:
     Splits the mask into instances with a seeded watershed: seeds are
     prominent local maxima of the smoothed corrected image, and every mask
     voxel goes to one seed, so touching puncta are counted separately
-    instead of merging into one connected component.  Writes the same
-    columns as compute_filtered_regionprops plus seed position, intensity
-    and elongation, and a JSON file with the parameters used (including the
-    seed prominence h and how it was set).
+    instead of merging into one connected component.  Writes the core object
+    columns plus watershed_ seed position, intensity and elongation; its JSON
+    sidecar records the parameters used (including the seed prominence h and
+    how it was set).
     """
     input:
         mask=bids_oz_in(
@@ -68,24 +82,22 @@ rule compute_instance_regionprops:
             **inputs["spim"].wildcards,
         ),
     output:
-        regionprops_parquet=temp(
-            bids(
-                root=root,
-                datatype="tabular",
-                stain="{stain}",
-                desc="{desc}",
-                obj="watershed",
-                suffix="regionprops.parquet",
-                **inputs["spim"].wildcards,
-            )
-        ),
-        stats_json=bids(
+        regionprops_parquet=bids(
             root=root,
             datatype="tabular",
             stain="{stain}",
             desc="{desc}",
             obj="watershed",
-            suffix="instances.json",
+            suffix="regionprops.parquet",
+            **inputs["spim"].wildcards,
+        ),
+        sidecar_json=bids(
+            root=root,
+            datatype="tabular",
+            stain="{stain}",
+            desc="{desc}",
+            obj="watershed",
+            suffix="regionprops.json",
             **inputs["spim"].wildcards,
         ),
     threads: 64 if config["dask_scheduler"] == "distributed" else 32
@@ -103,7 +115,8 @@ rule compute_instance_regionprops:
         # (~0.4 GB serialised for 31k blocks), reserved with the script's
         # memory.
         mem_mb=scaled_mem_mb(208000, 40, config["segmentation_level"]),
-        runtime=scaled_runtime(60, 0.25, config["segmentation_level"]),
+        # 341 and 356 min for 936 and 990 GB brains (4.7M and 6.0M objects)
+        runtime=scaled_runtime(60, 0.35, config["segmentation_level"]),
     params:
         dask_threads_per_worker=config["instance_threads_per_worker"],
         dask_reserve_mb=lambda wildcards: scaled_mem_mb(
@@ -124,17 +137,13 @@ rule compute_instance_regionprops:
         chunk_size=config["instance_chunk_size"],
         task_batch=config["instance_task_batch"],
         output_properties=config["regionprop_outputs"],
+        column_descriptions=config["column_descriptions"],
     script:
         "../scripts/compute_instance_regionprops.py"
 
 
 rule transform_regionprops_to_template:
-    """Add template-space coordinates to a stain's objects.
-
-    Also labels each row with its stain and methods (``stain``,
-    ``seg_method``, ``object_method``), so per-stain and aggregated tables
-    have the same columns.
-    """
+    """Add template-space coordinates to a stain's objects."""
     input:
         regionprops_parquet=bids(
             root=root,
@@ -174,11 +183,6 @@ rule transform_regionprops_to_template:
         runtime=10,
     params:
         coord_column_names=config["coord_column_names"],
-        labels=lambda wildcards: {
-            "stain": wildcards.stain,
-            "seg_method": wildcards.desc,
-            "object_method": wildcards.obj,
-        },
     script:
         "../scripts/transform_regionprops_to_template.py"
 

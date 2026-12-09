@@ -59,21 +59,30 @@ def main():
         plt.close()
         return
 
-    has_nvoxels = "nvoxels" in df.columns
+    # Sizes in um^3 from the physical volume, which every object method writes
+    # (nvoxels is counted on the grid each method ran on, so it does not
+    # compare across methods); voxels only for tables without it.
+    if "volume" in df.columns:
+        size = df["volume"].values.astype(float) * 1e9
+        vunit, runit = "\u00b5m\u00b3", "\u00b5m"
+    elif "nvoxels" in df.columns:
+        size = df["nvoxels"].values.astype(float)
+        vunit, runit = "voxels", "voxels"
+    else:
+        size = None
 
-    # --- Panel 1: object size (nvoxels) linear scale ---
+    # --- Panel 1: object size, linear scale ---
     ax = axes[0, 0]
-    if has_nvoxels:
-        nvoxels = df["nvoxels"].values.astype(float)
-        ax.hist(nvoxels, bins=50, color="steelblue", alpha=0.75, edgecolor="white")
-        ax.set_xlabel("Volume (voxels)")
+    if size is not None:
+        ax.hist(size, bins=50, color="steelblue", alpha=0.75, edgecolor="white")
+        ax.set_xlabel(f"Volume ({vunit})")
         ax.set_ylabel("Count")
         ax.set_title("Object size distribution")
     else:
         ax.text(
             0.5,
             0.5,
-            "nvoxels not available",
+            "volume not available",
             ha="center",
             va="center",
             transform=ax.transAxes,
@@ -81,33 +90,28 @@ def main():
         )
         ax.axis("off")
 
-    # --- Panel 2: object size log scale ---
+    # --- Panel 2: object size, log scale ---
     ax = axes[0, 1]
-    if has_nvoxels:
+    if size is not None:
         ax.hist(
-            np.log10(nvoxels + 1),
+            np.log10(size + 1),
             bins=50,
             color="darkorange",
             alpha=0.75,
             edgecolor="white",
         )
-        ax.set_xlabel("log\u2081\u2080(volume in voxels + 1)")
+        ax.set_xlabel(f"log\u2081\u2080(volume in {vunit} + 1)")
         ax.set_ylabel("Count")
         ax.set_title("Object size distribution (log scale)")
     else:
         ax.axis("off")
 
-    # --- Panel 3: equivalent spherical radius ---
+    # --- Panel 3: equivalent spherical radius, r = (3V / 4pi)^(1/3) ---
     ax = axes[1, 0]
-    if has_nvoxels:
-        # Radius distribution.
-        # Assumes objects are approximately spherical and voxels are isotropic.
-        # Formula: r = (3V / 4π)^(1/3), where V is volume in voxels.
-        # For anisotropic voxels this is an approximation; physical radius
-        # would require multiplying by the voxel size in each dimension.
-        radii = (3.0 * nvoxels / (4.0 * np.pi)) ** (1.0 / 3.0)
+    if size is not None:
+        radii = (3.0 * size / (4.0 * np.pi)) ** (1.0 / 3.0)
         ax.hist(radii, bins=50, color="forestgreen", alpha=0.75, edgecolor="white")
-        ax.set_xlabel("Equivalent radius (voxels)")
+        ax.set_xlabel(f"Equivalent radius ({runit})")
         ax.set_ylabel("Count")
         ax.set_title("Object radius distribution (spherical approximation)")
     else:
@@ -116,15 +120,15 @@ def main():
     # --- Panel 4: summary statistics ---
     ax = axes[1, 1]
     ax.axis("off")
-    if has_nvoxels:
+    if size is not None:
         summary_text = (
-            f"Object count:     {n_objects:>12,}\n"
-            f"Mean volume:      {np.mean(nvoxels):>12.1f} vx\n"
-            f"Median volume:    {np.median(nvoxels):>12.1f} vx\n"
-            f"Max volume:       {np.max(nvoxels):>12.1f} vx\n"
-            f"Total volume:     {np.sum(nvoxels):>12.0f} vx\n"
-            f"Mean radius:      {np.mean(radii):>12.2f} vx\n"
-            f"Median radius:    {np.median(radii):>12.2f} vx"
+            f"Object count:   {n_objects:>12,}\n"
+            f"Mean volume:    {np.mean(size):>12.1f} {vunit}\n"
+            f"Median volume:  {np.median(size):>12.1f} {vunit}\n"
+            f"Max volume:     {np.max(size):>12.1f} {vunit}\n"
+            f"Total volume:   {np.sum(size):>12.0f} {vunit}\n"
+            f"Mean radius:    {np.mean(radii):>12.2f} {runit}\n"
+            f"Median radius:  {np.median(radii):>12.2f} {runit}"
         )
     else:
         summary_text = f"Object count: {n_objects:,}"

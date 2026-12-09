@@ -228,6 +228,90 @@ pixi run -e gpu spimquant /bids /output participant --seg_method Abeta=lantern,g
 
 ---
 
+### Nuclei: acenuc + daepeaks (`--seg_method acenuc`, `--object_method daepeaks`)
+
+Two deep-learning steps for nucleus stains, split like every other method into a mask and its objects:
+
+- **`acenuc` (mask method)**: the foreground probability of ACE ([Attarpour et al., *Nature Methods* 2025](https://doi.org/10.1038/s41592-024-02583-1); the UNet + UNETR ensemble distributed with [MIRACL](https://miracl.readthedocs.io)), **fine-tuned per stain**. The weights per stain are in `models.acenuc.stains` (NeuN so far; `role: mask`). A stain without an entry uses the `models.acenuc.default` entry (NeuN), so e.g. `--seg_method Iba1=acenuc` runs the NeuN model; start-up prints which model each stain uses. Set `default: null` to allow only the listed stains. The probability is saved (`desc-acenuc_probseg`, uint8 0–100), and the mask is p ≥ 0.5 (`acenuc_mask_threshold`).
+- **`daepeaks` (object method)**: a small centre-only network (MONAI UNet trained only on synthetic probability maps, never on real images; `models.daepeaks`, `role: objects`; other stains use its `default`, NeuN) turns the saved probability into a centre heatmap. Its peaks are the nuclei, so touching nuclei are counted separately. It finds nucleus centres; unlike `components` and `watershed`, it does not find each nucleus's voxels, so per-nucleus size is an estimate (see `nvoxels` below) and there are no shape or intensity columns. Use it for counts and density. It is **only valid with `acenuc`**, and it is `acenuc`'s default object method. Because it reads the saved probability map, it can be re-run with a new model or threshold without re-running ACE.
+
+```bash
+# NeuN nuclei: mask + one row per nucleus (counts, density, per-region tables)
+pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc
+# the mask and field fraction only, no centre DAE
+pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc --object_method NeuN=none
+```
+
+**How it runs.** Both steps go through the shared tiled-inference engine:
+
+- **Grid.** The models run on their own grid, `acenuc_voxel_um` (1.95 × 1.95 × 2.75 µm for the 4× lightsheet data). It is read from the coarsest pyramid level at or below `acenuc_level` that reaches that grid by integer block averaging. An Imaris pyramid, which halves z too, is read at level 0 and averaged 2 × 2 in x–y. An OME-Zarr that halves only x–y is read at level 1 as is. The mean is cast back to the input type, as the training data were made. `acenuc_reader: zarrnii` (default) runs zarrnii's `downsample` on each block's crop; `binned` is a dask coarsen. Their voxels are identical. Cropping before averaging reads 44 % less than averaging the whole level first (`load_near_isotropic`); see [Reading a downsampled grid block by block](deep_learning_models.md#reading-a-downsampled-grid-block-by-block).
+- **Input.** Raw intensities. Each 512³ block is scaled by the 0.05 / 99.95 percentiles of its own core (`prepare_block`), as ACE was trained, not per tile.
+- **ACE windows.** UNet on 128³ tiles with no overlap (ACE's ensemble convention). UNETR runs on 96³ windows inside each tile. The two models' logits are averaged.
+- **Centre DAE.** 96³ tiles with 50% overlap and gaussian blending. Peaks are local maxima within 3 µm above 0.4, the checkpoint's readout (`daepeaks_threshold`, `daepeaks_radius_um`). A flat top counts once, and only peaks in a block's core count.
+- **Precision.** float32, with cuDNN TF32 on and matmul TF32 off, set explicitly. These are the settings of MIRACL's ACE container, so results stay comparable with the original ACE.
+- **Extra columns.** Each nucleus has `daepeaks_heat` (heatmap at the peak) and `daepeaks_p_ace` (ACE probability there), besides the [columns of every object table](#object-tables). `nvoxels` is the p > 0.5 object holding the peak divided by the peaks in it, counted on the models' grid; it is an estimate, cut at the block halo. `volume` is `nvoxels` × that grid's voxel volume (mm³), as for the other object methods; use it, not `nvoxels`, to compare sizes across methods.
+
+**Where it runs.** Both steps run only inside NeuN's inference mask: by default the brain without the hippocampal region (`mid:CA`, `mid:DG`, `mid:FC`, `mid:IG`) and the cerebellum (`coarse:CB`), whose dense granule and pyramidal layers cannot be resolved into nuclei at this resolution. The entorhinal cortex and subiculum are kept: they are part of the coarse atlas's hippocampal formation but separate in `mid`. Nuclei outside the mask are dropped. To change it, see [Restricting deep-learning models to atlas regions](#restricting-deep-learning-models-to-atlas-regions).
+
+**Speed.** On a whole 4× mouse brain (M11, NeuN), ACE took about 28 s per 512³ block on an L40S, about 5–6 h. Only about two thirds of the voxels in blocks that touch the brain are brain, so tile skipping and the default exclusions save part of that. Set `acenuc_n_gpus` / `daepeaks_n_gpus` for several GPUs.
+
+!!! note "Optimisation under test"
+    The defaults are deliberately conservative: one GPU, float32 (cuDNN TF32 on, matmul TF32 off, as the original ACE), 6 blocks in flight. Being tested: 2 GPUs per job (`acenuc_n_gpus`, `daepeaks_n_gpus`, with more blocks in flight, to see whether reading level 0 over NFS keeps up), bf16 autocast and matmul TF32 (faster, but must match the float32 counts), and larger tile batches. The defaults will change only once a setting is shown to give the same nuclei faster.
+
+**Models, citation and licence.**
+- **Citation.** `acenuc` is built on ACE; please cite: Attarpour A, Osmann J, Rinaldi A, et al. A deep learning pipeline for three-dimensional brain-wide mapping of local neuronal ensembles in teravoxel light-sheet microscopy. *Nature Methods* 22, 600–611 (2025). [doi:10.1038/s41592-024-02583-1](https://doi.org/10.1038/s41592-024-02583-1)
+- **ACE weights.** Fine-tuned from MIRACL's ACE weights, which are under GPL-3.0. The architectures are vendored as plain PyTorch (`ace_arch.py`, Apache-2.0 from MONAI 0.9), so the weights load with no MIRACL install. For now `models.acenuc` holds paths on the Khan lab cluster, so `acenuc` runs only there until the weights are published.
+- **Licence of the fine-tuned weights (our reading of GPL-3.0, not legal advice).** Fine-tuning modifies the original weights, so the fine-tuned weights are a modified version of a GPL-3.0 work:
+    - **Distributing them is allowed** under GPL-3.0 itself (sections 2 and 5), and the plan is to publish them on Hugging Face, as LANTERN's are.
+    - **That release must:**
+        - be licensed GPL-3.0, with the licence text;
+        - state prominently that the weights are modified (fine-tuned) from MIRACL's ACE weights, with the date (section 5a);
+        - keep the original copyright and attribution, and cite the ACE paper;
+        - make the corresponding source available: the architecture (`ace_arch.py`) and the fine-tuning code and configuration (section 1, "the preferred form of the work for making modifications").
+    - **Before publishing:** check that the ACE weights carry no terms beyond MIRACL's GPL-3.0 code licence, and let the ACE authors know.
+    - **Outputs are not covered:** the GPL does not cover what running the models produces (probability maps, masks, counts; section 2).
+    - **SPIMquant stays MIT** because the weights are a separate download (`storage()`, as for LANTERN), not bundled in the repository or package. They must not be added to it.
+- **Centre DAE.** Trained in spim-adapt and exported for SPIMquant; entirely ours, MIT, so it can be published without these conditions.
+- **Adding a stain.** Add one entry to `models.acenuc.stains` and one to `models.daepeaks.stains`, then validate the result. Until then the stain runs with the default (NeuN) models, which are not validated on it.
+
+**Validation and limitations.**
+- **Validated for NeuN in cortex only.** On M11, the counts of 279 cortex blocks match the development pipeline (×0.999, recall and precision > 0.99). Finer structures are not resolvable at 1.95 × 1.95 × 2.75 µm, hence the default exclusions.
+- **Counts are low.** Cortical counts are about half the published neuronal densities, and there are no hand counts yet.
+- **GPU required.** Without a GPU, a default `acenuc` falls back to `gmm+n3k1` and `daepeaks` to `components` (`gpu_seg_method_fallbacks`, `gpu_object_method_fallbacks`). Asking for them on the command line without a GPU is an error.
+
+---
+
+### Restricting deep-learning models to atlas regions
+
+Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
+
+```
+brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else the whole brain)  AND NOT  --inference_exclude_regions
+```
+
+- **Per stain.** Both options take `STAIN=REGION[,REGION...]`, or a bare `REGION[,...]` for every stain not named, as `--seg_method` does. A stain with no regions uses the plain brain mask, as before, and its models do not wait for registration. Methods that do not run a model (gmm, otsu, th, dog) ignore the regions; start-up prints a note.
+- **Blocks and tiles.** Blocks and tiles with no voxel of the mask are skipped, the models write 0 outside it, and objects outside it are dropped.
+- **Naming regions.** A region is `[SEG:]NAME`: a name, abbreviation or label index of the atlas segmentation `SEG`, default `inference_regions_seg` (`coarse`). Without a hemisphere prefix a name means both hemispheres; `L_` / `R_` selects one.
+- **Defaults.** `inference_default_exclude_regions` in the config, per stain. Only NeuN has defaults (the hippocampal region and the cerebellum; see the acenuc section above); every other stain runs on the whole brain.
+- **Overrides.**
+  - A stain named in `--inference_exclude_regions` gets that list instead of its defaults; other stains keep theirs.
+  - Naming a default-excluded region in `--inference_regions` includes it.
+  - An exclusion given on the command line always wins.
+  - `STAIN=none` clears that stain's list.
+- **Margins.** Included regions are grown by 100 µm (`inference_region_margin_um`) so registration error does not clip objects at their edge. Excluded regions use the exact atlas boundary. Each object is still assigned to its region by the registered atlas, so per-region counts stay correct at boundaries.
+- **Reporting.** That stain's region tables get a `coverage` column: the fraction of each region inside the mask (`STAIN+coverage` in `mergedsegstats.tsv`). Values are as measured, so a region outside the mask reads 0 there, with coverage 0. The group statistics leave that stain's metrics out of regions with less than `--aux_min_coverage` (0.5) coverage, the same threshold as for the field of view of additional scans. The mask and a JSON file of the resolved labels are in `micr/` (`stain-<STAIN>_desc-inferenceroi_mask`).
+
+```bash
+# NeuN nuclei in the isocortex only
+... --seg_method NeuN=acenuc --inference_regions NeuN=Isocortex
+# NeuN on the whole brain, nothing excluded
+... --seg_method NeuN=acenuc --inference_exclude_regions NeuN=none
+# NeuN in both hemispheres' isocortex and hippocampus, but not the left isocortex
+... --seg_method NeuN=acenuc --inference_regions NeuN=Isocortex,mid:CA,mid:DG --inference_exclude_regions NeuN=L_Isocortex
+# plaques everywhere except the cerebellum; NeuN keeps its defaults
+... --inference_exclude_regions Abeta=coarse:CB
+```
+
 ## Post-Segmentation Cleaning
 
 After the initial binary mask is produced, a cleaning step removes two classes of artefact:
@@ -250,8 +334,22 @@ Counts, density, the per-object tables, colocalization and object distances need
     2. Seeds are local maxima of the smoothed image inside the mask, at least `instance_min_dist_um` (4 µm) apart, that rise at least **h** above the dip separating them from a brighter neighbour.  Every connected component gets at least one seed.
     3. The watershed floods the negated smoothed image within the mask.
 
-  Objects have the same columns as `components` plus `seed_x/y/z`, `mean_intensity`, `max_intensity`, `peak_intensity` and `elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `instance_min_volume_um3` (1000 µm³) are dropped.  An `obj-watershed_..._instances.json` file next to the parquet records the parameters used, including h.  It reserves about twice the memory of `components`.
+  Objects have the [columns of every object table](#object-tables) plus `watershed_seed_x/y/z`, `watershed_mean_intensity`, `watershed_max_intensity`, `watershed_peak_intensity` and `watershed_elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `instance_min_volume_um3` (1000 µm³) are dropped.  The table's JSON sidecar records the parameters used, including h.  It reserves about twice the memory of `components`.
+- `daepeaks` — nuclei as the peaks of a centre DAE run on the probability map of `--seg_method acenuc` (only with it, and its default there; see [Nuclei](#nuclei-acenuc-daepeaks-seg_method-acenuc-object_method-daepeaks)). One row per nucleus, with `daepeaks_heat` and `daepeaks_p_ace` columns. It detects centres, not each nucleus's voxels, so `volume` is an estimate: use it for counts and density. Needs a GPU.
 - `none` — no objects: the stain gets field fraction and volume only.
+
+### Object tables
+
+Each object method writes `tabular/*_stain-<stain>_obj-<object method>_desc-<seg method>_regionprops.parquet` (kept for every method, primary or comparison) with the same core columns:
+
+| Column | Units | |
+|---|---|---|
+| `pos_x`, `pos_y`, `pos_z` | mm | centroid in subject physical space |
+| `nvoxels` | voxels | size on the grid the method ran on: `segmentation_level`, or the models' grid for `daepeaks`, so it does not compare across methods |
+| `volume` | mm³ | `nvoxels` × that grid's voxel volume; use it to compare sizes |
+| `stain`, `seg_method`, `object_method` | | where the objects come from |
+
+A method's own columns follow, prefixed with its name (`watershed_...`, `daepeaks_...`), so a column name never means different things for different methods once the stains are pooled.  The `..._regionprops.json` sidecar describes every column and records the method's parameters (`Parameters`), the grid it ran on (`GridVoxelSizeUmXYZ`) and the object count.
 
 The old `cc` / `inst` names and the `+inst` suffix on `--seg_method` are rejected with a message naming the replacement.
 
@@ -263,7 +361,7 @@ Give both to compare them on the same masks (the first is primary):
 pixi run spimquant /bids /output participant --seg_method aSyn=dog+s3r4k6 --object_method aSyn=watershed,components
 ```
 
-Mask-only QC (segslices, ROI montages, z-profiles, patches) is made once per seg method; object-based QC once per seg method and object method.
+Mask-only QC (segslices, ROI montages, z-profiles, patches) is made once per seg method; object-based QC once per seg method and object method.  The [segmentation QC report](segmentation_qc.md) shows every seg method and object method of a stain on one page, with the objects drawn on full-resolution crops.
 
 **Validation** (marmoset pS129 aSyn, `dog+s3r4k6`): on synthetic puncta, instances found every isolated punctum with no false seeds, and split pairs of equally bright puncta from about 4σ apart, where connected components never split them.  On real dense cortex they gave 1.4–2.3× the connected-component count, and the largest instance was ~1×10⁵ µm³ against up to 6×10⁷ µm³ for connected components.  In sparse regions 6–11% of single puncta still get two seeds, and in tight clusters some puncta remain merged, so dense-region counts are still a lower bound.  Results are independent of the chunk size.
 

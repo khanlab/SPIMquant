@@ -26,7 +26,7 @@ rule import_lantern_fold:
     """
     input:
         model=lambda wildcards: storage(
-            config["models"]["lantern"].format(
+            config["models"]["lantern"]["url"].format(
                 name=wildcards.name, revision=wildcards.revision, fold=wildcards.fold
             )
         ),
@@ -76,15 +76,8 @@ rule run_lantern_plaques:
             revision=lantern_revision,
             fold=range(config["plaque_n_folds"]),
         ),
-        mask=bids(
-            root=root,
-            datatype="micr",
-            stain=stain_for_reg,
-            level=config["correction_level"],
-            desc="brain",
-            suffix="mask.nii.gz",
-            **inputs["spim"].wildcards,
-        ),
+        # the brain mask, or the stain's --inference_regions (inference_mask.smk)
+        mask=inference_mask_input,
     output:
         probseg=bids_oz_out(
             root=root,

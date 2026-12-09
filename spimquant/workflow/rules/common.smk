@@ -312,6 +312,113 @@ def tabular_mem_mb(base_mb, mb_per_file, mem_per_input_mb):
     return mem_mb
 
 
+def _parquet_rows(path):
+    """Number of rows of a parquet file from its footer, or None if it does not
+    exist yet."""
+    shape = _parquet_shape(path)
+    return shape and shape[0]
+
+
+def _nifti_voxels(path):
+    """Number of spatial voxels of a NIfTI from its header, or None if it does
+    not exist yet."""
+    import nibabel as nib
+
+    try:
+        return math.prod(nib.load(str(path)).shape[:3])
+    except (FileNotFoundError, OSError):
+        return None
+
+
+# objects per GB of level-0 SPIM, when the object table does not exist yet at
+# scheduling: ~5x the density of a 4x NeuN brain (9.2M objects in 936 GB)
+OBJECTS_PER_SPIM_GB = 50000
+
+# memory of the Snakemake processes in a cluster job, which the job's mem_mb
+# must hold on top of the rule's own script: the batch step (0.2-0.9 GB in
+# sacct of the subj_quant jobs) and the job step, which loads the workflow too
+SNAKEMAKE_JOB_MB = 2000
+
+
+def point_counts_mem_mb(points, grid, grid_loaded=False):
+    """mem_mb for a rule that bins a table of points into an image
+    (scripts/point_counts.py): SNAKEMAKE_JOB_MB + 1 GB + 150 B per point + 12 B
+    per voxel of the output grid (28 B if the reference image is loaded too, as
+    a template NIfTI is), times the attempt, up to config max_mem_mb. The script
+    peaked at 2.2 GB for 9.2M points into the 25 um ABAv3 template, and 0.85 GB
+    for 4.7M points into a level-5 SPIM grid.
+
+    points(wildcards, input): path of a parquet file with as many rows as there
+    are points (read from its footer); if it does not exist yet, the points are
+    estimated from the level-0 size of the SPIM input (OBJECTS_PER_SPIM_GB).
+    grid(wildcards, input): the number of voxels of the output image."""
+
+    def mem_mb(wildcards, input, attempt):
+        n_points = _parquet_rows(points(wildcards, input))
+        if n_points is None:
+            n_points = OBJECTS_PER_SPIM_GB * spim_size_gb(wildcards, 0)
+        bytes_per_voxel = 28 if grid_loaded else 12
+        need = (
+            SNAKEMAKE_JOB_MB
+            + 1000
+            + 150e-6 * n_points
+            + bytes_per_voxel * 1e-6 * grid(wildcards, input)
+        )
+        return _cap_mem_mb(need * attempt)
+
+    return mem_mb
+
+
+def _parquet_shape(path):
+    """(rows, columns) of a parquet file from its footer, or None if it does not
+    exist yet."""
+    import pyarrow.parquet as pq
+
+    try:
+        meta = pq.ParquetFile(str(path)).metadata
+    except (FileNotFoundError, OSError):
+        return None
+    return meta.num_rows, meta.num_columns
+
+
+def object_table_mem_mb(base_mb, bytes_per_value, table, extra_cols=0):
+    """mem_mb for a rule that loads an object table whole: SNAKEMAKE_JOB_MB +
+    base_mb + bytes_per_value per value (rows x (columns + extra_cols)), times the attempt,
+    up to config max_mem_mb.
+
+    table(wildcards, input): path of a parquet file with the job's rows and
+    columns (read from its footer); extra_cols: columns the job's own input has
+    on top of those. If the table does not exist yet, the rows are estimated from
+    the level-0 size of the SPIM input (OBJECTS_PER_SPIM_GB), with 20 columns."""
+
+    def mem_mb(wildcards, input, attempt):
+        shape = _parquet_shape(table(wildcards, input))
+        if shape is None:
+            shape = (OBJECTS_PER_SPIM_GB * spim_size_gb(wildcards, 0), 20)
+        rows, cols = shape
+        need = (
+            SNAKEMAKE_JOB_MB
+            + base_mb
+            + bytes_per_value * 1e-6 * rows * (cols + extra_cols)
+        )
+        return _cap_mem_mb(need * attempt)
+
+    return mem_mb
+
+
+def template_voxels(wildcards, input):
+    """Voxels of the job's template NIfTI (input.template). Before the template is
+    downloaded (in a dry run) 2e8, about a 15 um mouse template; the job itself
+    is sized from the header once the template is there."""
+    return _nifti_voxels(input.template) or 2e8
+
+
+def spim_voxels(wildcards, input):
+    """Voxels of one channel of the job's SPIM input at its {level}."""
+    info = get_spim_info(spim_input(wildcards), wildcards.level)
+    return _spatial_bytes(info["shape"], 1)
+
+
 def tabular_runtime(base_min, min_per_gb):
     """runtime (minutes) for a rule whose run time grows with the size of its
     tabular input; base_min + min_per_gb per GB of input, times the attempt."""

@@ -141,9 +141,9 @@ Not reusing th/otsu/gmm segmentation masks from /path/to/derivatives/spimquant_g
 |---|---|
 | th, otsu and gmm masks | `--correction_method`, `--correction_level`, `--correction_n4_iters`, `--correction_n4_spline_spacing`, `--seg_hist_bin_width`, `--seg_hist_percentile_range` |
 | dog masks | the correction settings above, and the `dog_pool_*` and `dog_stat_*` config keys |
-| LANTERN vote maps | `--lantern_config`, `plaque_level`, `plaque_iso_res`, `plaque_n_folds`, `plaque_tile`, `plaque_stride`, `--merge_mode` (`plaque_merge_mode`), the model URL (`models.lantern`) |
+| LANTERN vote maps | `--lantern_config`, `plaque_level`, `plaque_iso_res`, `plaque_n_folds`, `plaque_tile`, `plaque_stride`, `--merge_mode` (`plaque_merge_mode`), the model URL (`models.lantern.url`) |
 | LANTERN masks | the vote map settings, and `plaque_vote_threshold`, `plaque_fp_min_votes`, `--min_size`, `--label_filter`, `label_filter_size` |
-| vessels | `vessel_tile`, `vessel_stride`, `vessel_merge_mode`, `vessel_threshold`, the model URL (`models.vesselfm`) |
+| vessels | `vessel_tile`, `vessel_stride`, `vessel_merge_mode`, `vessel_threshold`, the model URL (`models.vesselfm.url`) |
 
 So a run that only changes the LANTERN vote threshold reuses the vote maps and
 thresholds them again, without GPU inference. A distance transform is reused

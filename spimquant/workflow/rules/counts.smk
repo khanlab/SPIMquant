@@ -25,9 +25,11 @@ rule counts_per_voxel:
         ),
     group:
         "subj_quant"
-    threads: 16
+    threads: 1
     resources:
-        mem_mb=scaled_mem_mb(10000, 30000),
+        mem_mb=point_counts_mem_mb(
+            lambda wildcards, input: input.regionprops_parquet, spim_voxels
+        ),
         runtime=10,
     params:
         coord_column_names=config["coord_column_names"],
@@ -64,9 +66,17 @@ rule counts_per_voxel_template:
         ),
     group:
         "subj_quant"
-    threads: 16
+    threads: 1
     resources:
-        mem_mb=per_attempt(32000),
+        # the template-space table is made in the same group job, so count the
+        # subject-space one it is made from
+        mem_mb=point_counts_mem_mb(
+            lambda wildcards, input: str(input.regionprops_parquet).replace(
+                f"_space-{wildcards.template}", ""
+            ),
+            template_voxels,
+            grid_loaded=True,
+        ),
         runtime=10,
     params:
         coord_column_names=config["template_coord_column_names"],
@@ -94,9 +104,13 @@ rule coloc_per_voxel_template:
             suffix="coloccounts.nii.gz",
             **inputs["spim"].wildcards,
         ),
-    threads: 16
+    threads: 1
     resources:
-        mem_mb=64000,
+        mem_mb=point_counts_mem_mb(
+            lambda wildcards, input: input.coloc_parquet,
+            template_voxels,
+            grid_loaded=True,
+        ),
         runtime=30,
     params:
         coord_column_names=config["template_coloc_coord_column_names"],

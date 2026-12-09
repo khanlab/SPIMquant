@@ -120,6 +120,12 @@ outputs:
     subject at the registration level; in `tpl-{template}/`, the atlas
     itself.
   dseg.tsv: Label table of an atlas (`index`, `name`, `abbreviation`, colour).
+  coverage.tsv: >-
+    Fraction of each atlas region inside a stain's inference mask (`index`,
+    `name`, `coverage`, 0-1; `--inference_regions`,
+    `--inference_exclude_regions`); the `coverage` column of that stain's
+    region tables. The group statistics leave out its metrics in regions below
+    `--aux_min_coverage`.
   dseg.itksnap.txt: The label table in ITK-SNAP format.
   # segmentation
   mask.ozx: >-
@@ -155,12 +161,18 @@ outputs:
     stain's primary methods, plus colocalization (`coloc+...`) and fibre
     columns. Its rows feed the group level.
   regionprops.parquet: >-
-    Every object of every stain (primary methods): centroid in subject and
-    template space (mm), size, intensity, and distances to the nearest
-    object of each stain (`<stain>_dist`, `<stain>_edgedist`) and to vessels
-    (`<vessel stain>_sdt`). In `group/`, all subjects.
+    One row per object. With `stain-` and `obj-`: the objects of one stain
+    from one seg method and object method, in subject space (`pos_*`, mm),
+    with `nvoxels`, `volume` (mm³) and the method's own `<object method>_*`
+    columns. With `space-` and no `stain-`: every object of every stain
+    (primary methods), with template coordinates and distances to the
+    nearest object of each stain (`<stain>_dist`, `<stain>_edgedist`) and to
+    vessels (`<vessel stain>_sdt`). In `group/`, all subjects.
   coloc.parquet: Pairs of overlapping objects of two stains, with their overlap and distance. In `group/`, all subjects.
-  instances.json: Settings and counts of the watershed object split (`--object_method STAIN=watershed`).
+  regionprops.json: >-
+    Column descriptions of a `regionprops.parquet` table; for a per-stain
+    object table (`obj-`), also the object method's parameters, the voxel
+    size of the grid it ran on and the object count.
   fibrestats.tsv: Fibre metrics per atlas region, pooled from the fibre moments (`--fibres`).
   allsubjects.tsv: >-
     `mergedsegstats.tsv` of every subject stacked, with the columns of
@@ -214,6 +226,15 @@ outputs:
     [Group QC report](../howto/group_qc.md).
   groupqc.tsv: The per-subject QC metrics and outlier flags shown in the group QC report.
   groupqc.json: This subject's QC metrics and figure paths, read by the group QC report.
+  # segmentation QC report
+  segqc.html: >-
+    Segmentation QC report: masks and objects of every segmented stain, mask
+    method and object method, on overview slices and full-resolution crops,
+    with their metrics and size distributions (in `group/qc/`: every subject,
+    with outlier flags). Not written with `--no_segqc`. See
+    [Segmentation QC report](../howto/segmentation_qc.md).
+  segqc.json: This subject's segmentation QC metrics and object size histograms, read by the group segmentation QC page.
+  segqc.tsv: The per-subject segmentation QC metrics and outlier flags shown in the group segmentation QC page.
   tre.tsv: >-
     Target registration error of one rater's landmarks on the scan
     (`desc-<rater>`), one row per click: the placement (level-0 voxel index

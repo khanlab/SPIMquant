@@ -27,6 +27,7 @@ from groupqc_lib import (
 # subject QC outputs linked from the report: suffix -> section, label
 FIGURES = {
     "regqc.html": ("registration", "Registration QC report"),
+    "segqc.html": ("segmentation", "Segmentation QC report"),
     "histogram.png": ("intensity", "Intensity histogram"),
     "segslices.png": ("segmentation", "Segmentation slices"),
     "zprofile.png": ("segmentation", "Z-profile"),

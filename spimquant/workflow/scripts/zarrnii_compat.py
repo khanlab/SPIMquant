@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 from zarrnii import ZarrNii
 from zarrnii.core import _derive_ngff_image
 
@@ -121,6 +122,115 @@ def open_inference_array(path, level, target_scale, **from_file_kwargs):
     if data.ndim == 5 and data.shape[0] == 1:
         data = data[0]
     return data
+
+
+def open_level_array(path, level, **from_file_kwargs):
+    """The lazy (c, z, y, x) array of pyramid *level*, not resampled.
+
+    The fixed-grid counterpart of ``open_inference_array``, for models trained
+    on a native pyramid level (e.g. the cellcentres models at level 1).  A
+    singleton leading time axis, if the store has one, is dropped.
+    """
+    data = ZarrNii.from_file(path, level=level, **from_file_kwargs).data
+    if data.ndim == 5 and data.shape[0] == 1:
+        data = data[0]
+    return data
+
+
+def open_binned_array(path, level, factors, **from_file_kwargs):
+    """The lazy (c, z, y, x) array of *level*, block-averaged by integer
+    *factors* (z, y, x).
+
+    The mean of each block is cast back to the input dtype, which truncates
+    for integer data: a 2 x 2 x-y mean of uint16 voxels is exact in float32
+    and then floored, as the converted OME-Zarr pyramids of the Khan lab
+    lightsheet data were made (checked against them voxel for voxel).
+    """
+    import dask.array as da
+
+    data = open_level_array(path, level, **from_file_kwargs)
+    factors = [int(f) for f in factors]
+    if all(f == 1 for f in factors):
+        return data
+    binned = da.coarsen(
+        np.mean,
+        data.astype(np.float32),
+        {1: factors[0], 2: factors[1], 3: factors[2]},
+        trim_excess=True,
+    )
+    return binned.astype(data.dtype)
+
+
+class ZarrniiDownsampled:
+    """Pyramid *level* downsampled by integer *factors* (z, y, x) with
+    zarrnii's own ``downsample``, computed one block at a time.
+
+    Indexing crops the level to the voxels the block covers first, then runs
+    ``downsample_ngff_image`` (the function ``ZarrNii.downsample`` calls:
+    ome-zarr-py ``local_mean``, a float64 mean cast back to the input dtype)
+    on that crop only.  The voxels are those of ``ZarrNii.downsample`` on the
+    whole level, because every block starts on a multiple of the factors.
+    Downsampling the whole level first and slicing afterwards gives the same
+    voxels but reads more: ``local_mean`` regroups its output into chunks of
+    the input's chunk size, in output voxels (factor times wider in input
+    voxels), so a block + halo not aligned to those chunks pulls in whole
+    neighbouring chunks.  On the M11 Imaris file that was 44 % more level-0
+    data per block (2.72 vs 1.89 GB), and 13 s per block to cull the
+    whole-brain dask graph.
+
+    It acts as a lazy (c, z, y, x) array for ``BlockReader``: ``shape``,
+    ``dtype``, ``ndim`` and basic slicing (step 1), returning a dask array.
+    A singleton time axis is dropped.
+    """
+
+    def __init__(self, path, level, factors, **from_file_kwargs):
+        znimg = drop_singleton_time(
+            ZarrNii.from_file(path, level=level, **from_file_kwargs)
+        )
+        self._ngff = znimg.ngff_image
+        dims = [d.lower() for d in self._ngff.dims]
+        self._spatial = [d for d in ("z", "y", "x") if d in dims]
+        self.factors = [int(f) for f in factors]
+        self._f = {dims.index(d): f for d, f in zip(self._spatial, self.factors)}
+        self.shape = tuple(
+            max(1, s // self._f.get(i, 1)) for i, s in enumerate(znimg.data.shape)
+        )
+        self.dtype = znimg.data.dtype
+        self.ndim = len(self.shape)
+
+    def __array__(self, dtype=None, copy=None):
+        """The whole downsampled array (reads everything; for small images)."""
+        out = np.asarray(self[(slice(None),) * self.ndim])
+        return out.astype(dtype) if dtype is not None else out
+
+    def __getitem__(self, index):
+        from zarrnii.core import downsample_ngff_image
+
+        if not isinstance(index, tuple):
+            index = (index,)
+        index = index + (slice(None),) * (self.ndim - len(index))
+        if len(index) != self.ndim:
+            raise IndexError(f"{len(index)} indices for a {self.ndim}-d array")
+        src = []
+        for axis, sl in enumerate(index):
+            if not isinstance(sl, slice):
+                raise TypeError("only slices are supported")
+            start, stop, step = sl.indices(self.shape[axis])
+            if step != 1:
+                raise ValueError("only step 1 is supported")
+            f = self._f.get(axis, 1)
+            src.append(slice(start * f, max(start, stop) * f))
+        if all(f == 1 for f in self.factors):
+            return self._ngff.data[tuple(src)]
+        crop = _derive_ngff_image(self._ngff, data=self._ngff.data[tuple(src)])
+        return downsample_ngff_image(
+            crop, self.factors, self._spatial, method="local_mean"
+        ).data
+
+
+def open_zarrnii_downsampled(path, level, factors, **from_file_kwargs):
+    """``ZarrniiDownsampled`` as a ``BlockReader`` opener."""
+    return ZarrniiDownsampled(path, level, factors, **from_file_kwargs)
 
 
 def with_channels(znimg, data, channel_labels):

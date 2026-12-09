@@ -1,0 +1,68 @@
+
+/* Segmentation QC (subject page and group page). Added to groupqc_report.css,
+   whose tokens and controls it uses. */
+.topbar .seg { flex-wrap: wrap; }
+.card .toolbar { margin-bottom: 12px; }
+.ctl select { min-width: 0; }
+.viewer { display: grid; gap: 10px; }
+.viewer .stack { width: min(100%, 980px); margin-inline: auto; }
+.stack svg.marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.marks circle, .marks ellipse { fill: none; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.marks .hit { pointer-events: stroke; cursor: crosshair; }
+.marks .seed { stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.marks .box { fill: none; stroke: #ff4d4f; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.stack .note { position: absolute; right: 6px; bottom: 4px; color: var(--stage-ink);
+  font: 11px var(--font-mono); background: rgba(0, 0, 0, 0.55); border-radius: 4px; padding: 0 5px;
+  pointer-events: none; }
+.legend .bar.inferno { background: linear-gradient(90deg, #000004, #57106e, #bc3754, #f98e09, #fcffa4); }
+.legend .bar.viridis { background: linear-gradient(90deg, #440154, #3b528b, #21918c, #5ec962, #fde725); }
+.legend .bar.plasma { background: linear-gradient(90deg, #0d0887, #7e03a8, #cc4778, #f89540, #f0f921); }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.key { display: inline-flex; align-items: center; gap: 6px; }
+.key i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; display: inline-block; }
+.key i.sq { border-radius: 3px; }
+
+.crops { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile, 320px)), 1fr)); }
+.crop { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 6px; min-width: 0;
+  display: grid; gap: 6px; }
+.crop.wide { grid-column: 1 / -1; }
+.crop.wide .stack { width: min(100%, 900px); margin-inline: auto; }
+.crop .stack { aspect-ratio: var(--ar, 1); cursor: zoom-in; }
+.crop.wide .stack { cursor: zoom-out; }
+.crop .meta { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
+.crop .meta .txt { flex: 1; min-width: 0; }
+.crop .meta b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.crop .meta .txt > span { color: var(--muted); font: 11.5px var(--font-mono); display: block; overflow-wrap: anywhere; }
+.crop .meta .txt > .tags { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 3px; font: inherit; }
+.crop .loc { width: 74px; flex: none; position: relative; background: var(--stage); border-radius: 4px; overflow: hidden; }
+.crop .loc img, .crop .loc svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.reason { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 0 7px; border: 1px solid currentColor;
+  color: var(--accent); white-space: nowrap; }
+.counts { display: flex; flex-wrap: wrap; gap: 4px 10px; font: 11.5px var(--font-mono); color: var(--muted); }
+.counts b { font-weight: 600; }
+
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: 12px/1.45 var(--font-mono);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); max-width: 300px; }
+.tip b { font-family: var(--font-body); }
+
+svg.hist { width: 100%; height: 190px; display: block; overflow: visible; }
+svg.hist .axis, svg.hist .tick line { stroke: var(--line); }
+svg.hist text { fill: var(--muted); font: 11px var(--font-mono); }
+svg.hist path.line { fill: none; stroke-width: 2; }
+svg.hist path.area { stroke: none; fill-opacity: 0.08; }
+svg.hist path.dim { stroke-opacity: 0.25; stroke-width: 1; }
+svg.hist path.cur { stroke-width: 2.6; }
+.hists { display: grid; gap: 12px 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.hists .small svg.hist { height: 120px; }
+.hists .small h3 { font-size: 12.5px; margin-bottom: 4px; }
+.split { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+
+/* group page */
+.frame { width: 100%; height: calc(100vh - 150px); min-height: 520px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); display: block; }
+.picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.picker select { min-width: 12ch; }
+/* the stages have the physical aspect ratio; images and markers both fill them */
+.viewer .stack img, .crop .stack img { object-fit: fill; }
