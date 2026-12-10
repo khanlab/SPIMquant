@@ -204,6 +204,12 @@ The config file then points at `https://zenodo.org/records/<id>/files/...` URLs,
 which resolve once you publish the deposition. Without a deposition, it points at
 the absolute paths of the exported files.
 
+Before publishing, set the deposition's licence. The exported atlases are the
+original template's atlases warped to the cohort template, so they keep that
+atlas's terms: for ABAv3 (Allen CCFv3) that means research and non-commercial
+use only, so use a non-commercial licence such as CC-BY-NC-4.0. See
+[THIRD_PARTY_LICENSES.md](https://github.com/khanlab/SPIMquant/blob/main/THIRD_PARTY_LICENSES.md).
+
 ## Using the template
 
 Pass the config file to any SPIMquant run, in place of `--template`:

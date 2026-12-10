@@ -45,6 +45,10 @@ templates:
   ABAv3: >-
     Allen Mouse Brain Common Coordinate Framework v3 (CCFv3), with the
     Allen atlas at several granularities. The default.
+  gubra: >-
+    Gubra light-sheet template (average autofluorescence of 139 iDISCO+-cleared
+    mouse brains, 20 µm; Perens et al. 2021), with the Allen annotation at the
+    ABAv3 granularities and label numbers.
   MouseIn: >-
     In vivo mouse MRI template (MP2RAGE), used with `--register_to_mri` to
     mask the MRI; no atlas.

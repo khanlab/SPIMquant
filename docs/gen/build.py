@@ -179,7 +179,10 @@ def templates_page(desc):
         "Templates and atlases available with `--template` (and `--via-template`, "
         "`--template-mri`). Remote files are downloaded on first use. To add "
         "one, add an entry under `templates:` in the config (or in your own "
-        "`--configfile`).\n"
+        "`--configfile`). Each template keeps the licence and citation terms "
+        "of its source, several of them non-commercial: see "
+        "[THIRD_PARTY_LICENSES.md]"
+        "(https://github.com/khanlab/SPIMquant/blob/main/THIRD_PARTY_LICENSES.md).\n"
     )
     out.append(
         "| Template | Description | Atlases (`--atlas_segs`) | Brain mask | Source |"

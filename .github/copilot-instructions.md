@@ -178,7 +178,7 @@ Managed through pixi/conda:
 - Uses `greedy` for deformable registration
 - Template-based registration with configurable templates:
   - ABAv3 (Allen Brain Atlas v3)
-  - gubra
+  - gubra (Gubra LSFM template, Perens et al. 2021)
   - MBMv3 (Marmoset Brain Maps v3)
   - turone
   - MouseIn (for MRI registration)
