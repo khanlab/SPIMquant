@@ -69,9 +69,12 @@ are distributed with SPIMquant.
 
 - Source: Marmoset Brain Mapping v3, <https://marmosetbrainmapping.org/>
   (NeuroImage, 2021).
-- Licence: none stated on the project site or its download pages; no licence
-  file is distributed with these files. Ask the MBM team before commercial use
-  or redistribution.
+- Licence: [CC-BY-NC-SA-4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/),
+  per the project site: resources made public on MarmosetBrainMapping.org may
+  be shared, used and modified with attribution to the Marmoset Brain Mapping
+  Project and a link to <https://marmosetbrainmapping.org/>. Non-commercial
+  use only; modified versions must use the same licence.
+- Cite the Marmoset Brain Mapping publications in work that uses these files.
 
 ### turone (`--template turone`, in `spimquant/resources/tpl-turone/`)
 
