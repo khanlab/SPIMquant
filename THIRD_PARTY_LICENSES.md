@@ -53,17 +53,18 @@ are distributed with SPIMquant.
 
 ### DSURQE (`--template DSURQE`)
 
-- Files: downloaded from the Mouse Imaging Centre (Toronto),
-  <https://www.mouseimaging.ca/repo/DSURQE_40micron/>.
-- Licence: none stated in that repository. The site's general
-  [terms](https://www.mouseimaging.ca/terms.html) grant use of its information
-  "for personal non-commercial use only"; whether they cover the atlas files is
-  not stated. Treat it as non-commercial unless MICe says otherwise.
-- Cite the atlases it combines, as listed in its
-  [notes](https://www.mouseimaging.ca/repo/DSURQE_40micron/notes_on_DSURQE_atlas):
-  Dorr et al. 2008, Steadman et al. 2014, Ullmann et al. 2013 and Richards et
-  al. 2011, with additions by Egan (2015, olfactory bulb) and Qiu (2016,
-  medial amygdala and medial preoptic area).
+- Files: not distributed with SPIMquant. They are downloaded at run time from
+  the Mouse Imaging Centre (Toronto),
+  <https://www.mouseimaging.ca/repo/DSURQE_40micron/>, and the label table is
+  generated from them during the run.
+- Licence: no licence file is provided with the atlas. See
+  <https://www.mouseimaging.ca/research/mouse_atlas.html>.
+- Cite: Dorr AE, Lerch JP, Spring S, Kabani N, Henkelman RM. High resolution
+  three dimensional brain atlas using an average magnetic resonance image of
+  40 adult C57Bl/6j mice. *NeuroImage* 42(1):60–69, 2008. The atlas also
+  combines Steadman et al. 2014, Ullmann et al. 2013 and Richards et al. 2011,
+  with additions by Egan (2015) and Qiu (2016); see its
+  [notes](https://www.mouseimaging.ca/repo/DSURQE_40micron/notes_on_DSURQE_atlas).
 
 ### MBMv3 (`--template MBMv3`, in `spimquant/resources/tpl-MBMv3/`)
 
@@ -90,12 +91,11 @@ are distributed with SPIMquant.
 
 - Source: In Vivo MP2RAGE Templates of the C57Bl6/J Mouse Brain (Kim E,
   MacNicol E, Cash D), <https://osf.io/szyqe/>.
-- Licence: unresolved. The bundled
-  [`LICENSE`](spimquant/resources/tpl-MouseIn/LICENSE) (the same file as on
-  OSF and in TemplateFlow's `tpl-MouseIn`) is CC-BY-SA-4.0; its
-  `template_description.json` gives CC-BY-NC-SA-4.0; the OSF project lists
-  "Other", pointing to a `license.txt` that is not there. Follow the more
-  restrictive CC-BY-NC-SA-4.0 until the authors confirm.
+- Licence: [CC-BY-NC-SA-4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/),
+  as given in the template's TemplateFlow description
+  (`template_description.json`). The bundled
+  [`LICENSE`](spimquant/resources/tpl-MouseIn/LICENSE) file copied from OSF
+  says CC-BY-SA-4.0; the TemplateFlow licence is the one followed here.
 
 ### Lightsheet cohort templates (`--via-template`)
 
