@@ -1306,7 +1306,7 @@ templates:
     xfms:
       ABAv3:
         from: https://zenodo.org/records/25060751/files/tpl-NeuN10_from-ABAv3_to-NeuN10_desc-antsMulti_xfm.nii.gz
-        to: https://zenodo.org/records/25060751/files/tpl-NeuN10_from-NeuN10_to-ABAv3_desc-antsMulti_xfm.nii.gzI
+        to: https://zenodo.org/records/25060751/files/tpl-NeuN10_from-NeuN10_to-ABAv3_desc-antsMulti_xfm.nii.gz
 
   YoPro99:
     anat: https://zenodo.org/records/25060754/files/tpl-YoPro99_anat.nii.gz
