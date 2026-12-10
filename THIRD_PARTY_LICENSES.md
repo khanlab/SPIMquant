@@ -14,9 +14,11 @@ are distributed with SPIMquant.
 
 ### ABAv3 (`--template ABAv3`, the default)
 
-- Files: [Zenodo 18906782](https://zenodo.org/records/18906782) (record
-  licence CC-BY-4.0), prepared for SPIMquant from the Allen Mouse Brain Common
+- Files: [Zenodo 25060743](https://doi.org/10.5281/zenodo.25060743),
+  CC-BY-NC-4.0, prepared for SPIMquant from the Allen Mouse Brain Common
   Coordinate Framework v3 (CCFv3), with grouped parcellations by Amr Eed.
+  (The first version, Zenodo 18906782, was listed as CC-BY-4.0, which the
+  Allen terms below do not allow.)
 - Source terms: the [Allen Institute Terms of Use](https://alleninstitute.org/terms-of-use/)
   allow use and derivative works "for research or other noncommercial
   purposes"; redistribution for commercial purposes needs the Allen
@@ -53,7 +55,10 @@ are distributed with SPIMquant.
 
 - Files: downloaded from the Mouse Imaging Centre (Toronto),
   <https://www.mouseimaging.ca/repo/DSURQE_40micron/>.
-- Licence: none stated in that repository.
+- Licence: none stated in that repository. The site's general
+  [terms](https://www.mouseimaging.ca/terms.html) grant use of its information
+  "for personal non-commercial use only"; whether they cover the atlas files is
+  not stated. Treat it as non-commercial unless MICe says otherwise.
 - Cite the atlases it combines, as listed in its
   [notes](https://www.mouseimaging.ca/repo/DSURQE_40micron/notes_on_DSURQE_atlas):
   Dorr et al. 2008, Steadman et al. 2014, Ullmann et al. 2013 and Richards et
@@ -64,8 +69,9 @@ are distributed with SPIMquant.
 
 - Source: Marmoset Brain Mapping v3, <https://marmosetbrainmapping.org/>
   (NeuroImage, 2021).
-- Licence: none stated on the project site; no licence file is distributed
-  with these files.
+- Licence: none stated on the project site or its download pages; no licence
+  file is distributed with these files. Ask the MBM team before commercial use
+  or redistribution.
 
 ### turone (`--template turone`, in `spimquant/resources/tpl-turone/`)
 
@@ -81,23 +87,31 @@ are distributed with SPIMquant.
 
 - Source: In Vivo MP2RAGE Templates of the C57Bl6/J Mouse Brain (Kim E,
   MacNicol E, Cash D), <https://osf.io/szyqe/>.
-- Licence: the bundled [`LICENSE`](spimquant/resources/tpl-MouseIn/LICENSE)
-  is CC-BY-SA-4.0; its `template_description.json` gives
-  CC-BY-NC-SA-4.0. Follow the more restrictive (non-commercial) terms until
-  this is resolved.
+- Licence: unresolved. The bundled
+  [`LICENSE`](spimquant/resources/tpl-MouseIn/LICENSE) (the same file as on
+  OSF and in TemplateFlow's `tpl-MouseIn`) is CC-BY-SA-4.0; its
+  `template_description.json` gives CC-BY-NC-SA-4.0; the OSF project lists
+  "Other", pointing to a `license.txt` that is not there. Follow the more
+  restrictive CC-BY-NC-SA-4.0 until the authors confirm.
 
 ### Lightsheet cohort templates (`--via-template`)
 
-Built with SPIMquant from lightsheet data; their atlases are ABAv3 atlases
-warped to the cohort template, so the Allen terms under ABAv3 apply to them.
+Built with SPIMquant from lightsheet data. Their atlases are ABAv3 atlases
+warped to the cohort template, derived from the Allen CCFv3, so the Allen
+terms under ABAv3 apply and the records are CC-BY-NC-4.0. (Earlier versions
+were listed as MIT or CC-BY-4.0.)
 
 | Template | Files | Record licence |
 |---|---|---|
-| vachtchatyopro | [Zenodo 24200821](https://zenodo.org/records/24200821) | MIT |
-| NeuN10 | [Zenodo 24202310](https://zenodo.org/records/24202310) | CC-BY-4.0 |
-| YoPro99 | [Zenodo 24246603](https://zenodo.org/records/24246603) | MIT |
-| Iba1sixty | [Zenodo 24568241](https://zenodo.org/records/24568241) | MIT |
-| CD31 | Zenodo 24570359 | not publicly available |
+| vachtchatyopro | [Zenodo 25060744](https://doi.org/10.5281/zenodo.25060744) | CC-BY-NC-4.0 |
+| NeuN10 | [Zenodo 25060751](https://doi.org/10.5281/zenodo.25060751) | CC-BY-NC-4.0 |
+| YoPro99 | [Zenodo 25060754](https://doi.org/10.5281/zenodo.25060754) | CC-BY-NC-4.0 |
+| Iba1sixty | [Zenodo 25060755](https://doi.org/10.5281/zenodo.25060755) | CC-BY-NC-4.0 |
+| CD31 | [Zenodo 25060757](https://doi.org/10.5281/zenodo.25060757) | CC-BY-NC-4.0 |
+
+New cohort templates exported with `cohort_template_export` contain the same
+Allen-derived atlases: give their Zenodo records a non-commercial licence
+such as CC-BY-NC-4.0.
 
 ## Model weights
 
