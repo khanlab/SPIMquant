@@ -154,6 +154,7 @@ parse_args:
     default: ABAv3
     choices: 
      - ABAv3
+     - gubra
      - DSURQE
      - MBMv3
      - turone
@@ -1171,6 +1172,30 @@ templates:
       roi198:
         dseg: https://zenodo.org/records/18906782/files/tpl-ABAv3_seg-roi198_dseg.nii.gz
         tsv: https://zenodo.org/records/18906782/files/tpl-ABAv3_seg-roi198_dseg.tsv
+  # Gubra LSFM template (iDISCO+ autofluorescence, 20 um; Perens et al. 2021,
+  # CC-BY-4.0), converted by tools/build_gubra.py: 20 um voxel size, labels
+  # numbered as in the ABAv3 atlases. See THIRD_PARTY_LICENSES.md.
+  gubra:
+    anat: https://zenodo.org/records/25031307/files/tpl-gubra_anat.nii.gz
+    mask: https://zenodo.org/records/25031307/files/tpl-gubra_desc-brain_mask.nii.gz
+    default_segs:
+      - all
+      - coarse
+      - mid
+      - fine
+    atlases:
+      all:
+        dseg: https://zenodo.org/records/25031307/files/tpl-gubra_seg-all_dseg.nii.gz
+        tsv: https://zenodo.org/records/25031307/files/tpl-gubra_seg-all_dseg.tsv
+      coarse:
+        dseg: https://zenodo.org/records/25031307/files/tpl-gubra_seg-coarse_dseg.nii.gz
+        tsv: https://zenodo.org/records/25031307/files/tpl-gubra_seg-coarse_dseg.tsv
+      mid:
+        dseg: https://zenodo.org/records/25031307/files/tpl-gubra_seg-mid_dseg.nii.gz
+        tsv: https://zenodo.org/records/25031307/files/tpl-gubra_seg-mid_dseg.tsv
+      fine:
+        dseg: https://zenodo.org/records/25031307/files/tpl-gubra_seg-fine_dseg.nii.gz
+        tsv: https://zenodo.org/records/25031307/files/tpl-gubra_seg-fine_dseg.tsv
   MouseIn:
     # MP2RAGE inv1 chosen since its most similar to the MT GRE I had on hand.. better to create a 
     # new template later..

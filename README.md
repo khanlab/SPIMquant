@@ -46,4 +46,6 @@ Cite the software on Zenodo: <https://doi.org/10.5281/zenodo.13712601>
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Templates, atlases and model weights keep
+their own licences, several non-commercial: see
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

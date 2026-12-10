@@ -57,4 +57,6 @@ Every option, grouped by what it controls, is in the
 A paper describing SPIMquant is in preparation. Until then, cite the
 software on Zenodo: <https://doi.org/10.5281/zenodo.13712601>.
 
-SPIMquant is released under the MIT License.
+SPIMquant is released under the MIT License. Templates, atlases and model
+weights keep their own licences, several non-commercial: see
+[THIRD_PARTY_LICENSES.md](https://github.com/khanlab/SPIMquant/blob/main/THIRD_PARTY_LICENSES.md).
