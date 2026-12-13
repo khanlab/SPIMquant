@@ -438,6 +438,16 @@ parse_args:
       ``--inference_exclude_regions``; for NeuN by default the brain without
       the hippocampus proper and the cerebellum).  Validated in cortex only.  Requires a GPU.
 
+      ``delivr`` – c-Fos+ cell probability from DELiVR (Kaltenecker et al.,
+      Nature Methods 2024, doi:10.1038/s41592-024-02245-2; a
+      3D BasicUNet trained on c-Fos immunolabelled cleared mouse brains at
+      ~1.62 x 1.62 x 6 µm, ``models.delivr`` in the config), on pyramid level
+      ``delivr_level`` as is (level 0 for the 4x lightsheet data) and raw
+      intensities.  Saves the probability map; the mask is p >= 0.5, and the
+      cells are counted from it by the generic object methods (``components``
+      by default).  Runs only inside the stain's inference mask.  Requires a
+      GPU.
+
       The object method is set separately (``--object_method``); the old
       ``+inst`` suffix is rejected.
     metavar: SPEC
@@ -1441,6 +1451,11 @@ models:
   vesselfm:
     role: mask
     url: https://huggingface.co/bwittmann/vesselFM/resolve/main/vesselFM_base.pt
+  # --seg_method STAIN=delivr: DELiVR c-Fos network (Kaltenecker et al., Nat
+  # Methods 2024), from erturklab/delivr_cfos (MIT), pinned to a commit.
+  delivr:
+    role: mask
+    url: https://github.com/erturklab/delivr_cfos/raw/51ef796da883ace0afbbf589630b0e756dd3c6d3/models/inference_weights.tar
   lantern:
     role: mask
     # URL template for one fold of a LANTERN ensemble. {name} and {revision}
@@ -1930,6 +1945,7 @@ object_method_defaults:
 gpu_seg_method_fallbacks:
   lantern: gmm+n3k1
   acenuc: gmm+n3k1
+  delivr: gmm+n3k1
 gpu_object_method_fallbacks:
   daepeaks: components
 
@@ -1959,6 +1975,21 @@ acenuc_n_gpus: 1
 acenuc_blocks_in_flight: 6
 # The p >= threshold mask (field fraction, QC, generic object methods).
 acenuc_mask_threshold: 0.5
+# delivr (--seg_method STAIN=delivr; weights in models.delivr): settings.
+# The pyramid level it runs on, as is: level 0 of the 4x lightsheet data
+# (1.625 x 1.625 x 4 um) is near the 1.62 x 1.62 x 6 um it was trained at; a
+# warning is printed when the in-plane voxel size is >25% off.
+delivr_level: 0
+# Cubic tiles and their stride (DELiVR: 64 x 64 x 32 windows at 50% overlap,
+# gaussian-weighted), blocks, batches and GPUs, as for the other models.
+delivr_tile: 64
+delivr_stride: 32
+delivr_chunk: 512
+delivr_batch_size: 32
+delivr_n_gpus: 1
+delivr_blocks_in_flight: 6
+# The p >= threshold mask the object methods count (DELiVR's own cut is 0.5).
+delivr_mask_threshold: 0.5
 # Inference masks (--inference_regions, --inference_exclude_regions): atlas used
 # for region names without a SEG: prefix, and the margin kept around included
 # regions so registration error does not clip objects at their edge.
