@@ -67,14 +67,15 @@ rule run_delivr:
         ),
         # staging store of the uint8 probability, read back for the pyramid
         disk_mb=262144,
-        # Measured on Bussey crops: ~2 s per 96 x 512 x 512 voxels on an L40S
-        # (64^3 tiles, stride 32), i.e. ~10 s per 512^3 block of brain; the
-        # read from Imaris over NFS dominates. Requested ~0.3 min per GB of
-        # the input at the level, doubled on retry.
+        # Measured: ~10.5 s per 512^3 block on an L40S (64^3 tiles, stride
+        # 32); a whole 4x brain at level 0 (Bussey ctrlM2, 784 of 1120 blocks
+        # touch the brain) is ~140 min of inference. Requested ~1 min per GB
+        # of the input at the level (inference plus the pyramid write),
+        # doubled on retry.
         runtime=lambda wildcards, attempt: int(
             (
                 30
-                + 0.3
+                + 1.0
                 * spim_size_gb(wildcards, config["delivr_level"])
                 / config["delivr_n_gpus"]
             )
