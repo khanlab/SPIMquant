@@ -68,7 +68,7 @@ rule run_delivr:
         # staging store of the uint8 probability, read back for the pyramid
         disk_mb=262144,
         # Measured: ~10.5 s per 512^3 block on an L40S (64^3 tiles, stride
-        # 32); a whole 4x brain at level 0 (Bussey ctrlM2, 784 of 1120 blocks
+        # 32); a whole 4x brain at level 0 (one c-Fos brain, 784 of 1120 blocks
         # touch the brain) is ~140 min of inference. Requested ~1 min per GB
         # of the input at the level (inference plus the pyramid write),
         # doubled on retry.

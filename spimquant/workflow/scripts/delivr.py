@@ -15,7 +15,7 @@ Inference contract (from delivr_cfos inference/inference.py):
 
 - raw intensities: DELiVR feeds uint16 voxels straight in, with no scaling.
   Its network instance-normalises every layer, so its output does not depend
-  on the intensity gain (checked: x0.5 / x2 give identical masks on Bussey
+  on the intensity gain (checked: x0.5 / x2 give identical masks on 4x
   c-Fos crops); nothing is done to them here either;
 - BasicUNet(3D, 1 -> 1 channel, features (32, 32, 64, 128, 256, 32),
   dropout 0.1, mish), sigmoid of its single output channel;

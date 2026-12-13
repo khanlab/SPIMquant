@@ -1685,8 +1685,8 @@ stain_defaults:
       area:
         - ">="
         - 100
-    # c-Fos+ nuclei are ~20-90 voxels at 1.625 x 1.625 x 4 um (delivr on
-    # Bussey 4x data); the global 200 drops most of them. 10 voxels is ~6 um.
+    # c-Fos+ nuclei are ~20-90 voxels at 1.625 x 1.625 x 4 um (delivr on a
+    # 4x c-Fos brain); the global 200 drops most of them. 10 voxels is ~6 um.
     cFos:
       area:
         - ">="
