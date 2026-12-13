@@ -288,6 +288,7 @@ pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc --o
 - **Mask method.** The sigmoid probability is saved (`desc-delivr_probseg`, uint8 0–100, at `delivr_level`), and the mask is p ≥ 0.5 (`delivr_mask_threshold`, DELiVR's own cut) at `segmentation_level`. Cells are counted from the mask by the generic object methods: `components` (default) or `watershed` for touching cells.
 - **Grid.** The network runs on pyramid level `delivr_level` as is: level 0 of the 4× lightsheet data (1.625 × 1.625 × 4 µm) is close to its training data. A warning is printed when the in-plane voxel size is more than 25 % off.
 - **Intensities.** Raw, as in DELiVR. The network instance-normalises every layer, so the intensity gain does not matter: halving or doubling the intensities gave identical masks on Bussey c-Fos crops.
+- **Object size filter.** The global `regionprop_filters` (area ≥ 200 voxels) would drop most c-Fos+ nuclei, which are about 20–90 voxels at level 0 of the 4× data; `stain_defaults.regionprop_filters` sets cFos to area ≥ 10 voxels (about a 6 µm nucleus).
 - **Tiling.** 64³ tiles at stride 32, merged with gaussian weights (DELiVR: 64 × 64 × 32 windows at 50 % overlap, gaussian-weighted). It runs only inside the stain's inference mask, like the other models.
 
 ```bash
