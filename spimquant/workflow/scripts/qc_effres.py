@@ -13,6 +13,7 @@ its own planes, a strip of rows at a time, to bound memory.
 import json
 import multiprocessing
 import os
+import resource
 import time
 from concurrent.futures import ProcessPoolExecutor
 
@@ -49,14 +50,14 @@ def _slab_task(job):
     for r0 in range(0, len(rows), per_strip):
         block = rows[r0 : r0 + per_strip]
         ya, yb = int(ys[block[0]]), int(ys[block[-1]]) + w
-        strip = np.asarray(
-            data[0, z_sl, ya:yb, :].compute(scheduler="synchronous"), np.float32
-        )
+        # kept in the stored dtype (uint16): only the windows in tissue are
+        # converted to float32, one row of windows at a time
+        strip = np.asarray(data[0, z_sl, ya:yb, :].compute(scheduler="synchronous"))
         for i in block:
             sel = np.flatnonzero(todo[i])
             v = spectra.windows(strip, int(ys[i]) - ya, xs)[:, sel]
             res[i, sel] = spectra.resolution(
-                np.ascontiguousarray(v),
+                np.ascontiguousarray(v, dtype=np.float32),
                 pixel_um,
                 float(p["threshold"]),
                 int(p["noise_planes"]),
@@ -159,6 +160,10 @@ def main(smk):
         "MapSummary": lib.summary(out[mask]),
         "MaskCoverage": float((out[mask] > 0).mean()) if mask.any() else 0.0,
         "RunTime_s": round(time.time() - t0, 1),
+        # largest resident memory of one worker process (Linux: kB)
+        "PeakWorkerMemory_MB": round(
+            resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024, 1
+        ),
     }
     with open(smk.output.json, "w") as f:
         json.dump(meta, f, indent=1)

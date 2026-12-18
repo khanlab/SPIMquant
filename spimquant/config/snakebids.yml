@@ -1528,7 +1528,7 @@ effres:
   noise_planes: 2
   threshold: 4.0
   slab_spacing_um: 140.0
-  strip_rows: 1024
+  strip_rows: 512
 
 masking:
   gmm_init_k: 9
