@@ -800,3 +800,118 @@ rule qc_coloc_instance_gif:
         zarrnii_kwargs=zarrnii_in_kwargs,
     script:
         "../scripts/qc_instance_gif.py"
+
+
+rule qc_effres:
+    """Map of the effective lateral resolution of one stain, in um.
+
+    The finest in-plane half-period whose power stands out of the white noise
+    (4 x the noise floor), measured on the raw level-0 image in overlapping
+    windows (128 px, one every 64 px) on axial slabs (8 planes, one slab every
+    ~140 um), and interpolated onto the grid of the brain mask at
+    registration_level. It combines blur and signal-to-noise ratio, as both
+    limit what a segmentation can resolve; 0 outside the brain mask. The JSON
+    sidecar holds the parameters and summary statistics; the window values are
+    kept in qc/ to recompute the map with another threshold.
+    """
+    input:
+        spim=spim_input,
+        spim_json=spim_json_input,
+        mask=bids(
+            root=root,
+            datatype="micr",
+            stain=stain_for_reg,
+            level=config["registration_level"],
+            desc="brain",
+            suffix="mask.nii.gz",
+            **inputs["spim"].wildcards,
+        ),
+    output:
+        nii=bids(
+            root=root,
+            datatype="micr",
+            stain="{stain}",
+            level=config["registration_level"],
+            desc="effres",
+            suffix="map.nii.gz",
+            **inputs["spim"].wildcards,
+        ),
+        json=bids(
+            root=root,
+            datatype="micr",
+            stain="{stain}",
+            level=config["registration_level"],
+            desc="effres",
+            suffix="map.json",
+            **inputs["spim"].wildcards,
+        ),
+        windows=bids(
+            root=root,
+            datatype="qc",
+            stain="{stain}",
+            desc="effres",
+            suffix="windows.npz",
+            **inputs["spim"].wildcards,
+        ),
+    threads: 8
+    resources:
+        mem_mb=per_attempt(12000),
+        # reads one storage chunk in z out of two, at level 0
+        runtime=lambda wildcards, attempt: int(
+            (30 + 0.25 * spim_size_gb(wildcards, 0)) * attempt
+        ),
+    params:
+        effres=config["effres"],
+        zarrnii_kwargs=zarrnii_in_kwargs,
+    script:
+        "../scripts/qc_effres.py"
+
+
+rule qc_effres_roi_tsv:
+    """Effective lateral resolution per atlas region, for every stain.
+
+    Median, 10th and 90th percentiles (um) over the region's voxels with a
+    value, and the fraction of the region's voxels that have one, as
+    {stain}+effres, +effresp10, +effresp90 and +effrescov.
+    """
+    input:
+        maps=[
+            bids(
+                root=root,
+                datatype="micr",
+                stain=stain,
+                level=config["registration_level"],
+                desc="effres",
+                suffix="map.nii.gz",
+                **inputs["spim"].wildcards,
+            )
+            for stain in stains
+        ],
+        dseg=bids(
+            root=root,
+            datatype="parc",
+            seg="{seg}",
+            level=config["registration_level"],
+            from_="{template}",
+            suffix="dseg.nii.gz",
+            **inputs["spim"].wildcards,
+        ),
+        label_tsv=bids(root=root, template="{template}", seg="{seg}", suffix="dseg.tsv"),
+    output:
+        tsv=bids(
+            root=root,
+            datatype="tabular",
+            seg="{seg}",
+            from_="{template}",
+            level=config["registration_level"],
+            suffix="effresstats.tsv",
+            **inputs["spim"].wildcards,
+        ),
+    threads: 1
+    resources:
+        mem_mb=4000,
+        runtime=10,
+    params:
+        stains=stains,
+    script:
+        "../scripts/effres_roi_tsv.py"

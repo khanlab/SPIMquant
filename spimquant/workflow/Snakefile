@@ -1704,6 +1704,37 @@ rule all_qc:
         )
         if do_coloc and config["qc_instance_seg"]
         else [],
+        # Effective lateral resolution of every stain, and per atlas region
+        inputs["spim"].expand(
+            bids(
+                root=root,
+                datatype="micr",
+                stain="{stain}",
+                level=config["registration_level"],
+                desc="effres",
+                suffix="map.nii.gz",
+                **inputs["spim"].wildcards,
+            ),
+            stain=stains,
+        )
+        if not config["no_effres"]
+        else [],
+        inputs["spim"].expand(
+            bids(
+                root=root,
+                datatype="tabular",
+                seg="{seg}",
+                from_="{template}",
+                level=config["registration_level"],
+                suffix="effresstats.{ext}",
+                **inputs["spim"].wildcards,
+            ),
+            seg=atlas_segs,
+            template=config["template"],
+            ext=["tsv", "json"],
+        )
+        if not config["no_effres"]
+        else [],
         # Segmentation QC report: masks and objects of every stain and method
         inputs["spim"].expand(
             bids(

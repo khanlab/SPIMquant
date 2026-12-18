@@ -94,6 +94,18 @@ QC figures for each stain go to `qc/`: segmentation overlays on slices and
 zoomed regions, intensity histograms with the chosen threshold, object size
 distributions and depth profiles.
 
+The effective lateral resolution of each stain is mapped from the raw
+level-0 image (`micr/*_desc-effres_map.nii.gz`, in µm, at
+`--registration_level`): in 128-pixel windows, one every 64 pixels, on axial
+slabs ~140 µm apart, the finest in-plane half-period whose power exceeds 4 ×
+the white-noise floor. It combines blur and signal-to-noise ratio, as both
+limit what a segmentation can resolve; values run from about the pixel size
+(at least as sharp as the sampling) to ~70 µm (no structure above noise), and
+the map's spatial precision is ~100 µm. `tabular/*_effresstats.tsv` gives its
+median and 10th–90th percentiles per atlas region and stain. Absolute values
+depend on the texture of the stain, so compare a stain with itself across
+regions, depths or scans. `--no_effres` skips it.
+
 ## 7. Group level
 
 `spimquant BIDS OUT group` reads the participant outputs in `OUT`:
