@@ -856,9 +856,9 @@ rule qc_effres:
     threads: 8
     resources:
         # one process per thread, each holding a strip of `strip_rows` rows of
-        # level 0 and its decompressed storage chunks (~1 GB at 512 rows for a
-        # whole brain at ~1.6 um), plus the main process
-        mem_mb=lambda wildcards, threads, attempt: (4000 + 2000 * threads) * attempt,
+        # level 0 and its blocks (~0.7 GB at 512 rows and 12k columns), plus
+        # the main process
+        mem_mb=lambda wildcards, threads, attempt: (4000 + 1500 * threads) * attempt,
         # reads one storage chunk in z out of two, at level 0
         runtime=lambda wildcards, attempt: int(
             (30 + 0.25 * spim_size_gb(wildcards, 0)) * attempt

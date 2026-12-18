@@ -35,6 +35,7 @@ DEFAULTS = {
     "threshold": 4.0,  # k, on power
     "slab_spacing_um": 140.0,  # distance between slabs in z (rounded to storage chunks)
     "strip_rows": 512,  # rows of level 0 read at once (bounds memory)
+    "read_chunks": [32, 512, 2048],  # dask blocks (z, y, x) for reading .ims at level 0
 }
 
 

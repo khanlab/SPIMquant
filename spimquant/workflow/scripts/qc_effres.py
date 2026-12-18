@@ -24,16 +24,25 @@ import numpy as np
 _img = None  # level-0 image of the worker process
 
 
-def _open(path, stain, kwargs):
+def _open(path, stain, kwargs, read_chunks=None):
+    """Level 0 of the image, as a dask array of `read_chunks` (z, y, x) blocks.
+
+    For an Imaris file, the default dask array has one task per native chunk
+    (32 x 128 x 128): ~600k for a whole brain, which costs ~2 GB and ~8 s per
+    process to build and slows every slice. Larger blocks read the same native
+    chunks underneath (zarr), with a graph ~60 times smaller.
+    """
     from zarrnii import ZarrNii
 
+    if read_chunks and str(path).lower().endswith(".ims"):
+        kwargs = {**kwargs, "chunks": (1, *(int(c) for c in read_chunks))}
     return ZarrNii.from_file(path, level=0, channel_labels=[stain], **kwargs)
 
 
-def _init_worker(path, stain, kwargs):
+def _init_worker(path, stain, kwargs, read_chunks):
     global _img
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    _img = _open(path, stain, kwargs)
+    _img = _open(path, stain, kwargs, read_chunks)
 
 
 def _slab_task(job):
@@ -72,7 +81,8 @@ def main(smk):
     stain = smk.wildcards.stain
     kwargs = smk.params.zarrnii_kwargs
 
-    img = _open(smk.input.spim, stain, kwargs)
+    read_chunks = p.get("read_chunks")
+    img = _open(smk.input.spim, stain, kwargs, read_chunks)
     n_z, n_y, n_x = (int(n) for n in img.data.shape[1:])
     scale = {d: float(img.scale[d]) for d in ("z", "y", "x")}
     # ZarrNii stores spacing in mm
@@ -115,7 +125,7 @@ def main(smk):
             workers,
             mp_context=multiprocessing.get_context("fork"),
             initializer=_init_worker,
-            initargs=(smk.input.spim, stain, kwargs),
+            initargs=(smk.input.spim, stain, kwargs, read_chunks),
         ) as ex:
             for i, r in enumerate(ex.map(_slab_task, jobs)):
                 res[i] = r

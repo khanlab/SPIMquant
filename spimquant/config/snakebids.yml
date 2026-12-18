@@ -1519,7 +1519,10 @@ qc:
 # ~`slab_spacing_um` (rounded to whole storage chunks in z), the finest
 # half-period whose power exceeds `threshold` x the white-noise floor; the
 # noise s.d. is taken from the first `noise_planes` planes; `strip_rows` rows
-# are read at once by each process (bounds memory).
+# are read at once by each process (bounds memory). An Imaris file is read in
+# dask blocks of `read_chunks` (z, y, x) voxels of level 0 (zarr still reads its
+# native chunks underneath): one task per native chunk would cost ~2 GB per
+# process for a whole brain.
 effres:
   window: 128
   step: 64
@@ -1529,6 +1532,7 @@ effres:
   threshold: 4.0
   slab_spacing_um: 140.0
   strip_rows: 512
+  read_chunks: [32, 512, 2048]
 
 masking:
   gmm_init_k: 9
