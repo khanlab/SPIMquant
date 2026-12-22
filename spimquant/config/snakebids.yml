@@ -451,8 +451,8 @@ parse_args:
       ``trailmap`` – axon probability from TRAILMAP (Friedmann et al., PNAS
       2020, doi:10.1073/pnas.1918465117; a 3D U-Net trained on axons in
       cleared mouse brains at ~4.06 x 4.06 x 3 µm, ``models.trailmap`` in the
-      config), on the grid ``trailmap_voxel_um`` (3.25 x 3.25 x 4 µm for the
-      4x lightsheet data) and raw intensities, whose gain matters.  Saves the
+      config), on the grid nearest to that by integer block averaging
+      (``trailmap_voxel_um``) and raw intensities, whose gain matters.  Saves the
       probability map; the mask is p >= ``trailmap_mask_threshold``.  The
       readout is field fraction: its default object method is ``none``.  Runs
       only inside the stain's inference mask.  Requires a GPU.
@@ -2014,12 +2014,14 @@ delivr_blocks_in_flight: 6
 # The p >= threshold mask the object methods count (DELiVR's own cut is 0.5).
 delivr_mask_threshold: 0.5
 # trailmap (--seg_method STAIN=trailmap; weights in models.trailmap): settings.
-# The grid it runs on, x y z in um. The model was trained at 4.0625 x 4.0625 x
-# 3 um; the default is the nearest grid the 4x lightsheet data (1.625 x 1.625 x
-# 4 um) reaches by integer block averaging. As for acenuc, it is reached from
-# the coarsest pyramid level at or below trailmap_level. Outputs on it are
-# named level-3p25x3p25x4um.
-trailmap_voxel_um: [3.25, 3.25, 4.0]
+# The voxel size to run near, x y z in um: the model's training data. The grid
+# used is the nearest one that integer block averaging reaches, within
+# trailmap_voxel_tol per axis, from the coarsest pyramid level at or below
+# trailmap_level: 3.25 x 3.25 x 2.75 um for a 1.625 x 1.625 x 2.75 um scan, and
+# 3.25 x 3.25 x 4 um for z steps of 2 or 4 um. Outputs on it are named
+# level-near4p0625x4p0625x3um.
+trailmap_voxel_um: [4.0625, 4.0625, 3.0]
+trailmap_voxel_tol: 0.35
 trailmap_level: 1
 # Blocks, batches of 64^3 tiles (stride 36, fixed by the network) and GPUs, as
 # for the other models.

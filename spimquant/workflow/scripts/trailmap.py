@@ -11,15 +11,18 @@ countable objects, so the readout is the field fraction.
 Inference contract (from TRAILMAP's inference/segment_brain.py and the paper):
 
 - the grid: trained at 4.0625 x 4.0625 x 3 um with no resampling.
-  ``trailmap_voxel_um`` is reached from the pyramid by integer block averaging
-  (``acenuc.grid_plan``), e.g. 3.25 x 3.25 x 4 um for 4x lightsheet data;
+  The nearest grid is reached from the pyramid by integer block averaging
+  (``acenuc.grid_plan``, within ``trailmap_voxel_tol`` per axis), e.g. 3.25 x
+  3.25 x 2.75 um for 4x lightsheet data at a 2.75 um z step;
 - raw uint16 intensities divided by 65535, no other normalisation.  The
   network has batch norm, not instance norm, so its output depends on the
   intensity gain (training used random scaling and offsets, which only
   partly removes that);
 - 64^3 tiles at stride 36, of which only the central 36^3 is predicted: the
   adapter returns 0 in the 14-voxel margin and the engine's ``max`` merge
-  fills it from the neighbouring tiles;
+  fills it from the neighbouring tiles.  In dense or bright tissue the
+  network can suppress a whole tile (the original Keras model does the same),
+  which leaves 36-voxel square holes in the probability;
 - float32 with PyTorch's default TF32 convolutions: within 0.004 of the
   original Keras model's probability (6e-5 with TF32 off, at 2.4 x the time),
   below the 0.01 step of the stored uint8;
@@ -129,7 +132,13 @@ def main():
                 print(f"level {lv} not readable ({err}); skipped", flush=True)
                 continue
             scales[lv] = [axis_scale_um(zn, d) for d in ("z", "y", "x")]
-        level, factors = grid_plan(scales, target_zyx, start_level, name="trailmap")
+        level, factors = grid_plan(
+            scales,
+            target_zyx,
+            start_level,
+            tol=float(params.voxel_tol),
+            name="trailmap",
+        )
         znimg = ZarrNii.from_file(path, level=level, **kw)
         if any(f > 1 for f in factors):
             spatial = [d for d in ("z", "y", "x") if d in znimg.scale]

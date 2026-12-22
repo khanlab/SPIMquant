@@ -13,10 +13,9 @@ trailmap_probseg_kwargs = dict(
     root=root,
     datatype="seg",
     stain="{stain}",
-    # the models' grid, not a pyramid level (as for acenuc)
-    level="x".join(
-        f"{float(v):g}".replace(".", "p") for v in config["trailmap_voxel_um"]
-    )
+    # the grid nearest to this voxel size, not a pyramid level
+    level="near"
+    + "x".join(f"{float(v):g}".replace(".", "p") for v in config["trailmap_voxel_um"])
     + "um",
     desc="trailmap",
     suffix="probseg.{ext}",
@@ -47,9 +46,8 @@ rule import_trailmap_model:
 rule run_trailmap:
     """Axon probability with TRAILMAP, via the shared tiled-inference engine.
 
-    On the grid trailmap_voxel_um, reached by integer block averaging of a
-    pyramid level (close to the 4.06 x 4.06 x 3 um the model was trained at),
-    and raw intensities / 65535. Each 64^3 tile gives its central 36^3; blocks
+    On the grid nearest to trailmap_voxel_um (the 4.06 x 4.06 x 3 um the model
+    was trained at) by integer block averaging of a pyramid level, and raw intensities / 65535. Each 64^3 tile gives its central 36^3; blocks
     and tiles with no voxel of the stain's inference mask are skipped, and the
     probability is 0 outside it. Writes round(100 p) as uint8.
     """
@@ -82,6 +80,7 @@ rule run_trailmap:
         zarrnii_kwargs=zarrnii_in_kwargs,
         start_level=config["trailmap_level"],
         voxel_um=config["trailmap_voxel_um"],
+        voxel_tol=config["trailmap_voxel_tol"],
         batch_size=config["trailmap_batch_size"],
         chunk=config["trailmap_chunk"],
         n_gpus=config["trailmap_n_gpus"],

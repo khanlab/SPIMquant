@@ -328,13 +328,18 @@ def test_default_grid_is_reached_from_4x_pyramids(mods):
     with open(SCRIPTS_DIR.parents[1] / "config/snakebids.yml") as f:
         cfg = yaml.safe_load(f)
     target, start = cfg["trailmap_voxel_um"][::-1], cfg["trailmap_level"]
-    level0 = [4.0, 1.625, 1.625]
-    imaris = {0: level0, 1: [8.0, 3.25, 3.25]}  # halves z too
-    assert grid_plan(imaris, target, start, name="trailmap") == (0, [1, 2, 2])
-    xy_only = {0: level0, 1: [4.0, 3.25, 3.25]}
-    assert grid_plan(xy_only, target, start, name="trailmap") == (1, [1, 1, 1])
+    kw = dict(tol=cfg["trailmap_voxel_tol"], name="trailmap")
+    # Imaris pyramids halve z too, so level 1 is too coarse in z
+    for z, fz in [(4.0, 1), (2.75, 1), (2.0, 2)]:
+        imaris = {0: [z, 1.625, 1.625], 1: [2 * z, 3.25, 3.25]}
+        if z == 2.0:  # except here: level 1 is already 4 x 3.25 x 3.25
+            assert grid_plan(imaris, target, start, **kw) == (1, [1, 1, 1])
+            imaris.pop(1)
+        assert grid_plan(imaris, target, start, **kw) == (0, [fz, 2, 2])
+    xy_only = {0: [4.0, 1.625, 1.625], 1: [4.0, 3.25, 3.25]}
+    assert grid_plan(xy_only, target, start, **kw) == (1, [1, 1, 1])
     with pytest.raises(ValueError, match="trailmap"):
-        grid_plan({0: [5.0, 5.0, 5.0]}, target, start, name="trailmap")
+        grid_plan({0: [10.0, 10.0, 10.0]}, target, start, **kw)
 
 
 def test_seg_plan_trailmap_has_no_objects_unless_asked(mods):
