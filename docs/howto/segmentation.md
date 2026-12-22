@@ -288,7 +288,6 @@ pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc --o
 - **Mask method.** The sigmoid probability is saved (`desc-delivr_probseg`, uint8 0–100, at `delivr_level`), and the mask is p ≥ 0.5 (`delivr_mask_threshold`, DELiVR's own cut) at `segmentation_level`. Cells are counted from the mask by the generic object methods: `components` (default) or `watershed` for touching cells.
 - **Grid.** The network runs on pyramid level `delivr_level` as is: level 0 of the 4× lightsheet data (1.625 × 1.625 × 4 µm) is close to its training data. A warning is printed when the in-plane voxel size is more than 25 % off.
 - **Intensities.** Raw, as in DELiVR. The network instance-normalises every layer, so the intensity gain does not matter: halving or doubling the intensities gave identical masks on c-Fos crops of a 4× brain.
-- **Object size filter.** The global `regionprop_filters` (area ≥ 200 voxels) would drop most c-Fos+ nuclei, which are about 20–90 voxels at level 0 of the 4× data; `stain_defaults.regionprop_filters` sets cFos to area ≥ 10 voxels (about a 6 µm nucleus).
 - **Tiling.** 64³ tiles at stride 32, merged with gaussian weights (DELiVR: 64 × 64 × 32 windows at 50 % overlap, gaussian-weighted). It runs only inside the stain's inference mask, like the other models.
 
 ```bash
@@ -340,7 +339,7 @@ brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else
 After the initial binary mask is produced, a cleaning step removes two classes of artefact:
 
 1. **Edge objects** — connected components that touch the border of the field of view are removed, as these are typically cut-off tissue or slide artefacts rather than true pathology.
-2. **Small objects** — objects below a minimum volume threshold (configured via `regionprop_filters`) are discarded, eliminating small noise specks.
+2. **Small objects** — objects smaller than `object_min_volume_um3` (50 µm³) are left out of the object tables, eliminating noise specks of a few voxels.
 
 !!! note "Scale convention"
     The output mask is stored on a **0–100 scale** (not 0–1).  This is deliberate: when the mask is spatially downsampled to compute field fraction, the resulting values are directly interpretable as a percentage (0–100 %).
@@ -357,7 +356,7 @@ Counts, density, the per-object tables, colocalization and object distances need
     2. Seeds are local maxima of the smoothed image inside the mask, at least `instance_min_dist_um` (4 µm) apart, that rise at least **h** above the dip separating them from a brighter neighbour.  Every connected component gets at least one seed.
     3. The watershed floods the negated smoothed image within the mask.
 
-  Objects have the [columns of every object table](#object-tables) plus `watershed_seed_x/y/z`, `watershed_mean_intensity`, `watershed_max_intensity`, `watershed_peak_intensity` and `watershed_elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `instance_min_volume_um3` (1000 µm³) are dropped.  The table's JSON sidecar records the parameters used, including h.  It reserves about twice the memory of `components`.
+  Objects have the [columns of every object table](#object-tables) plus `watershed_seed_x/y/z`, `watershed_mean_intensity`, `watershed_max_intensity`, `watershed_peak_intensity` and `watershed_elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `object_min_volume_um3` are dropped, as for `components`.  The table's JSON sidecar records the parameters used, including h.  It reserves about twice the memory of `components`.
 - `daepeaks` — nuclei as the peaks of a centre DAE run on the probability map of `--seg_method acenuc` (only with it, and its default there; see [Nuclei](#nuclei-acenuc-daepeaks-seg_method-acenuc-object_method-daepeaks)). One row per nucleus, with `daepeaks_heat` and `daepeaks_p_ace` columns. It detects centres, not each nucleus's voxels, so `volume` is an estimate: use it for counts and density. Needs a GPU.
 - `none` — no objects: the stain gets field fraction and volume only.
 
@@ -406,16 +405,10 @@ Their per-region means appear in the merged table as `<stain>+<other stain>_dist
 
 ## Per-Stain Configuration
 
-Beyond `--seg_method` and `--object_method`, the minimum object size for `components` is set per stain under `stain_defaults.regionprop_filters` (stains not listed use the top-level `regionprop_filters`):
+The smallest object kept is `object_min_volume_um3` (50 µm³, a sphere of about 4.6 µm), the same for every stain, for `components` and for `watershed`. It is a volume, so it means the same size whatever the voxel size. It is deliberately low: it only drops specks of a few voxels. To keep larger objects only, filter the object tables on their `volume` column (mm³), or raise it in the config.
 
-```yaml
-stain_defaults:
-  regionprop_filters:
-    YoPro:
-      area:
-        - ">="
-        - 100
-```
+!!! note "Changed from earlier versions"
+    `components` used to drop objects under 200 voxels (`regionprop_filters`; 100 for YoPro, 10 for cFos) and `watershed` those under 1000 µm³ (`instance_min_volume_um3`). 200 voxels is about 520 µm³ at 0.975 × 0.975 × 2.75 µm but 2100 µm³ at 1.625 × 1.625 × 4 µm, and both removed many nuclei. Counts and densities are higher than in earlier versions and should not be compared with them.
 
 To change a stain's built-in methods for every run (e.g. once a model is validated for it), edit `seg_method_defaults` / `object_method_defaults`.
 

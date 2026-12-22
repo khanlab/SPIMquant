@@ -60,6 +60,13 @@ class ObjectTableError(ValueError):
     pass
 
 
+def min_voxels(min_volume_um3, voxel_size_um):
+    """The fewest voxels of size `voxel_size_um` that make `min_volume_um3`
+    (at least 1): the size filter means the same on every grid."""
+    n = float(min_volume_um3) / float(np.prod(voxel_size_um))
+    return max(1, int(np.ceil(n - 1e-6)))
+
+
 def core_names(output_properties):
     """(pos_x, pos_y, pos_z, nvoxels) as named by ``regionprop_outputs``."""
     pos = output_properties.get("centroid", "centroid")

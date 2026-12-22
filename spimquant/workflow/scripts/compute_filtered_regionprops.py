@@ -11,7 +11,7 @@ from contextlib import contextmanager
 import numpy as np
 import pandas as pd
 from dask_setup import get_dask_client
-from object_table import standardize, write_sidecar
+from object_table import min_voxels, standardize, write_sidecar
 from zarrnii import ZarrNii
 
 
@@ -33,12 +33,16 @@ if __name__ == "__main__":
         with get_zarr_path(snakemake.input.mask) as zarr_path:
             znimg = ZarrNii.from_file(zarr_path, level=0)
 
+            zooms_mm = [float(z) for z in znimg.get_zooms(axes_order="XYZ")]
+            min_volume_um3 = float(snakemake.params.min_volume_um3)
+            min_nvoxels = min_voxels(min_volume_um3, [z * 1000.0 for z in zooms_mm])
+            print(f"objects >= {min_volume_um3:g} um^3 ({min_nvoxels} voxels)")
+
             znimg.compute_region_properties(
                 output_path=snakemake.output.regionprops_parquet,
-                region_filters=snakemake.params.region_filters,
+                region_filters={"area": (">=", min_nvoxels)},
                 output_properties=snakemake.params.output_properties,
             )
-            zooms_mm = [float(z) for z in znimg.get_zooms(axes_order="XYZ")]
 
     params = snakemake.params
     df = standardize(
@@ -59,5 +63,5 @@ if __name__ == "__main__":
         object_method="components",
         voxel_size_um=[z * 1000.0 for z in zooms_mm],
         n_objects=len(df),
-        parameters={"region_filters": params.region_filters},
+        parameters={"min_volume_um3": min_volume_um3, "min_nvoxels": min_nvoxels},
     )
