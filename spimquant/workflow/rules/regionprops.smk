@@ -42,9 +42,7 @@ rule compute_filtered_regionprops:
         mem_mb=scaled_mem_mb(96000, 30, config["segmentation_level"]),
         runtime=scaled_runtime(30, 0.2, config["segmentation_level"]),
     params:
-        region_filters=lambda wildcards: config["stain_defaults"][
-            "regionprop_filters"
-        ].get(wildcards.stain, config["regionprop_filters"]),
+        min_volume_um3=config["object_min_volume_um3"],
         output_properties=config["regionprop_outputs"],
         column_descriptions=config["column_descriptions"],
     script:
@@ -132,7 +130,7 @@ rule compute_instance_regionprops:
         stat_blocks=config["instance_stat_blocks"],
         stat_samples_per_block=config["instance_stat_samples_per_block"],
         stat_level_offset=config["instance_stat_level_offset"],
-        min_volume_um3=config["instance_min_volume_um3"],
+        min_volume_um3=config["object_min_volume_um3"],
         depth_um=config["instance_depth_um"],
         chunk_size=config["instance_chunk_size"],
         task_batch=config["instance_task_batch"],

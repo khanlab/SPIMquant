@@ -29,6 +29,7 @@ from object_table import (  # noqa: E402
     ObjectTableWriter,
     check_table,
     method_column,
+    min_voxels,
     schema,
     standardize,
     write_sidecar,
@@ -176,3 +177,22 @@ def test_sidecar(tmp_path, config):
     assert side["MethodColumns"] == names[len(CORE) :]
     assert side["volume"]["Units"] == "mm^3"
     assert side["watershed_elongation"]["Units"] == "ratio"
+
+
+@pytest.mark.parametrize(
+    "voxel, n",
+    [
+        ((0.975, 0.975, 2.75), 20),  # 2.61 um^3
+        ((1.625, 1.625, 4.0), 5),  # 10.6 um^3
+        ((5.0, 5.0, 2.0), 1),  # exactly the minimum
+        ((10.0, 10.0, 10.0), 1),  # one voxel is already larger
+    ],
+)
+def test_min_voxels_is_the_same_volume_on_every_grid(voxel, n):
+    assert min_voxels(50, voxel) == n
+
+
+def test_one_object_size_filter_for_every_stain(config):
+    assert config["object_min_volume_um3"] == 50
+    for old in ("regionprop_filters", "stain_defaults", "instance_min_volume_um3"):
+        assert old not in config
