@@ -1470,22 +1470,24 @@ models:
   # --seg_method STAIN=cellseg3d+<variant>: CellSeg3D's pretrained models
   # (Achard et al., eLife 2025; weights MIT), pinned to a commit. Each archive
   # holds one plain state dict (member). min_per_gb: minutes of runtime
-  # requested per GB of the stain's image at level 0.
+  # requested per GB of the stain's image at level 0: about 1.9x the time segresnet
+  # took on a whole brain (L40S); swinunetr and wnet3d are scaled from their
+  # speed on crops, not timed on a whole brain.
   cellseg3d:
     role: mask
     variants:
       segresnet:
         url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/SegResNet_latest.tar.gz
         member: SegResNet_latest.pth
-        min_per_gb: 0.4
+        min_per_gb: 0.25
       swinunetr:
         url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/SwinUNetR_latest.tar.gz
         member: SwinUNetR_latest.pth
-        min_per_gb: 0.7
+        min_per_gb: 0.5
       wnet3d:
         url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/wnet_latest.tar.gz
         member: wnet_latest.pth
-        min_per_gb: 0.6
+        min_per_gb: 0.4
   lantern:
     role: mask
     # URL template for one fold of a LANTERN ensemble. {name} and {revision}
