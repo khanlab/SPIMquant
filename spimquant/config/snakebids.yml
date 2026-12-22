@@ -448,6 +448,15 @@ parse_args:
       by default).  Runs only inside the stain's inference mask.  Requires a
       GPU.
 
+      ``trailmap`` – axon probability from TRAILMAP (Friedmann et al., PNAS
+      2020, doi:10.1073/pnas.1918465117; a 3D U-Net trained on axons in
+      cleared mouse brains at ~4.06 x 4.06 x 3 µm, ``models.trailmap`` in the
+      config), on the grid ``trailmap_voxel_um`` (3.25 x 3.25 x 4 µm for the
+      4x lightsheet data) and raw intensities, whose gain matters.  Saves the
+      probability map; the mask is p >= ``trailmap_mask_threshold``.  The
+      readout is field fraction: its default object method is ``none``.  Runs
+      only inside the stain's inference mask.  Requires a GPU.
+
       The object method is set separately (``--object_method``); the old
       ``+inst`` suffix is rejected.
     metavar: SPEC
@@ -1456,6 +1465,13 @@ models:
   delivr:
     role: mask
     url: https://github.com/erturklab/delivr_cfos/raw/51ef796da883ace0afbbf589630b0e756dd3c6d3/models/inference_weights.tar
+  # --seg_method STAIN=trailmap: TRAILMAP axon network (Friedmann et al., PNAS
+  # 2020), the authors' 2021 Keras weights (MIT), pinned to a commit and
+  # converted to torch by import_trailmap_model. sha256: null skips the check.
+  trailmap:
+    role: mask
+    url: https://huggingface.co/dfriedma/trailmap/resolve/f8c8ed37a3dfb81260a1d026ef0c7bcc5f1e05ff/AXON_model_210409.hdf5
+    sha256: 8d181a8ada8348ce57c9efd5672ee3911da610566b8a200bfcc6cac363a1dc59
   lantern:
     role: mask
     # URL template for one fold of a LANTERN ensemble. {name} and {revision}
@@ -1952,6 +1968,7 @@ gpu_seg_method_fallbacks:
   lantern: gmm+n3k1
   acenuc: gmm+n3k1
   delivr: gmm+n3k1
+  trailmap: gmm+n3k1
 gpu_object_method_fallbacks:
   daepeaks: components
 
@@ -1996,6 +2013,22 @@ delivr_n_gpus: 1
 delivr_blocks_in_flight: 6
 # The p >= threshold mask the object methods count (DELiVR's own cut is 0.5).
 delivr_mask_threshold: 0.5
+# trailmap (--seg_method STAIN=trailmap; weights in models.trailmap): settings.
+# The grid it runs on, x y z in um. The model was trained at 4.0625 x 4.0625 x
+# 3 um; the default is the nearest grid the 4x lightsheet data (1.625 x 1.625 x
+# 4 um) reaches by integer block averaging. As for acenuc, it is reached from
+# the coarsest pyramid level at or below trailmap_level. Outputs on it are
+# named level-3p25x3p25x4um.
+trailmap_voxel_um: [3.25, 3.25, 4.0]
+trailmap_level: 1
+# Blocks, batches of 64^3 tiles (stride 36, fixed by the network) and GPUs, as
+# for the other models.
+trailmap_chunk: 512
+trailmap_batch_size: 32
+trailmap_n_gpus: 1
+trailmap_blocks_in_flight: 6
+# The p >= threshold mask (field fraction, QC, object methods).
+trailmap_mask_threshold: 0.5
 # Inference masks (--inference_regions, --inference_exclude_regions): atlas used
 # for region names without a SEG: prefix, and the margin kept around included
 # regions so registration error does not clip objects at their edge.

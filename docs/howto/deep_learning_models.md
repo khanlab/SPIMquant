@@ -39,6 +39,7 @@ The two adapters already in the repository are worked examples:
 - **`LanternEnsemble`** in `lantern_plaques.py` is a multi-fold ensemble with any number of folds, one shared encoder pass per batch, and per-tile conditioning statistics.  Its `predict_tiles` returns uint8 vote counts and `finalize` divides by the number of folds.
 - **`AceNuc`** in `acenuc.py` normalises per block (`prepare_block`), runs two models with different window sizes inside each tile, and stores uint8 probabilities on a fixed grid (`opener`, `halo_voxels`).
 - **`Delivr`** in `delivr.py` is a published network built from MONAI (`BasicUNet`), loaded from a checkpoint with `weights_only=True`, run on raw intensities at a pyramid level as is (`opener: open_level_array`), merged with gaussian weights and staged as uint8 probabilities (`store_dtype`, `finish_block`).
+- **`Trailmap`** in `trailmap.py` predicts only the centre of each tile (64³ in, 36³ out). It returns full tiles with 0 in the margin and uses a stride equal to the centre's size, so the engine's `max` merge fills the margins from the neighbouring tiles. Its Keras weights are converted once by `import_trailmap_model.py`.
 - **`DaePeaks`** in `daepeaks.py` runs on another model's saved output and returns detected points per block (`finish_block`, `on_records`) instead of a stored image.
 
 ## Step by step

@@ -21,8 +21,9 @@ OBJECT_METHOD_SEG_METHODS = {"daepeaks": ("acenuc",)}
 
 # The object method a mask method gets when --object_method does not name one
 # for the stain: acenuc's nuclei are counted by daepeaks, not by connected
-# components of its mask.
-SEG_METHOD_DEFAULT_OBJECT = {"acenuc": "daepeaks"}
+# components of its mask. Axons (trailmap) are not countable objects: field
+# fraction is the readout.
+SEG_METHOD_DEFAULT_OBJECT = {"acenuc": "daepeaks", "trailmap": "none"}
 
 
 def object_applies(seg_method, object_method):
@@ -41,6 +42,7 @@ SEG_METHOD_PATTERNS = {
     "lantern": re.compile(r"^lantern$"),
     "acenuc": re.compile(r"^acenuc$"),
     "delivr": re.compile(r"^delivr$"),
+    "trailmap": re.compile(r"^trailmap$"),
 }
 
 
@@ -214,7 +216,8 @@ def check_seg_method(method):
     if not is_seg_method(method):
         raise SegPlanError(
             f"--seg_method {method}: unknown method; expected one of th<value>, "
-            "otsu+k<k>i<i>, gmm+n<n>k<k>, dog+s<s>r<r>k<k>, lantern, acenuc or delivr"
+            "otsu+k<k>i<i>, gmm+n<n>k<k>, dog+s<s>r<r>k<k>, lantern, acenuc, "
+            "delivr or trailmap"
         )
 
 
