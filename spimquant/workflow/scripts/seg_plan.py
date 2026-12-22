@@ -40,6 +40,7 @@ SEG_METHOD_PATTERNS = {
     "dog": re.compile(rf"^dog\+s{_NUM}r{_NUM}k{_NUM}$"),
     "lantern": re.compile(r"^lantern$"),
     "acenuc": re.compile(r"^acenuc$"),
+    "delivr": re.compile(r"^delivr$"),
 }
 
 
@@ -213,7 +214,7 @@ def check_seg_method(method):
     if not is_seg_method(method):
         raise SegPlanError(
             f"--seg_method {method}: unknown method; expected one of th<value>, "
-            "otsu+k<k>i<i>, gmm+n<n>k<k>, dog+s<s>r<r>k<k>, lantern or acenuc"
+            "otsu+k<k>i<i>, gmm+n<n>k<k>, dog+s<s>r<r>k<k>, lantern, acenuc or delivr"
         )
 
 

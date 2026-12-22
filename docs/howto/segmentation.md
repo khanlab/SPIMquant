@@ -281,9 +281,32 @@ pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc --o
 
 ---
 
+### c-Fos+ cells: delivr (`--seg_method delivr`)
+
+`delivr` runs the c-Fos cell network of DELiVR ([Kaltenecker et al., *Nature Methods* 2024](https://doi.org/10.1038/s41592-024-02245-2); code and weights at [erturklab/delivr_cfos](https://github.com/erturklab/delivr_cfos), MIT). It is a 3D MONAI BasicUNet trained on c-Fos immunolabelled, cleared whole mouse brains imaged at about 1.62 × 1.62 × 6 µm.
+
+- **Mask method.** The sigmoid probability is saved (`desc-delivr_probseg`, uint8 0–100, at `delivr_level`), and the mask is p ≥ 0.5 (`delivr_mask_threshold`, DELiVR's own cut) at `segmentation_level`. Cells are counted from the mask by the generic object methods: `components` (default) or `watershed` for touching cells.
+- **Grid.** The network runs on pyramid level `delivr_level` as is: level 0 of the 4× lightsheet data (1.625 × 1.625 × 4 µm) is close to its training data. A warning is printed when the in-plane voxel size is more than 25 % off.
+- **Intensities.** Raw, as in DELiVR. The network instance-normalises every layer, so the intensity gain does not matter: halving or doubling the intensities gave identical masks on c-Fos crops of a 4× brain.
+- **Object size filter.** The global `regionprop_filters` (area ≥ 200 voxels) would drop most c-Fos+ nuclei, which are about 20–90 voxels at level 0 of the 4× data; `stain_defaults.regionprop_filters` sets cFos to area ≥ 10 voxels (about a 6 µm nucleus).
+- **Tiling.** 64³ tiles at stride 32, merged with gaussian weights (DELiVR: 64 × 64 × 32 windows at 50 % overlap, gaussian-weighted). It runs only inside the stain's inference mask, like the other models.
+
+```bash
+pixi run -e gpu spimquant /bids /output participant --seg_method cFos=delivr
+pixi run -e gpu spimquant /bids /output participant --seg_method cFos=delivr --object_method cFos=watershed
+```
+
+**Validation and limitations.**
+- **Checked on one brain, not validated.** On cortex, hippocampus and thalamus crops of a 4× c-Fos brain (level 0) the mask picks out the bright c-Fos+ nuclei with few false positives; dimmer nuclei are often missed. The whole brain gave about 1.0 M cells (isocortex about 3,300 per mm³, left and right within 3 %), 14 % of them outside the atlas labels. No hand-count comparison yet.
+- **Specific to c-Fos.** The network marks bright, cell-sized blobs; on other stains it runs but its output is not a c-Fos count.
+- **GPU required.** Without a GPU, a default `delivr` falls back to `gmm+n3k1` (`gpu_seg_method_fallbacks`). Asking for it on the command line without a GPU is an error.
+- **Citation.** Please cite: Kaltenecker D, Al-Maskari R, Negwer M, et al. Virtual reality-empowered deep-learning analysis of brain cells. *Nature Methods* (2024). [doi:10.1038/s41592-024-02245-2](https://doi.org/10.1038/s41592-024-02245-2)
+
+---
+
 ### Restricting deep-learning models to atlas regions
 
-Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
+Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, `delivr`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
 
 ```
 brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else the whole brain)  AND NOT  --inference_exclude_regions
