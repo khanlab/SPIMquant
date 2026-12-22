@@ -67,13 +67,16 @@ rule run_trailmap:
         tasks_per_gpu=0,
         nodes=1,
         cpus_per_gpu=8,
-        # as run_acenuc, which reads level 0 in the same way
-        mem_mb=scaled_mem_mb(64000, 25, 0),
+        # level-0 reads, as run_acenuc; measured 71 GiB on a whole 4x brain
+        # (1.625 x 1.625 x 2.75 um), where this requests 87 GiB
+        mem_mb=scaled_mem_mb(80000, 25, 0),
         # staging store of the uint8 probability, read back for the pyramid
         disk_mb=262144,
-        # NOT YET MEASURED on a whole brain: as run_acenuc (same reads)
+        # Measured on the same brain, L40S: 91 min in all (280 of 350 blocks
+        # touch the brain). This requests about twice that (178 min), as reads
+        # slow down on a busy file server; doubled on retry.
         runtime=lambda wildcards, attempt: int(
-            (30 + 0.5 * spim_size_gb(wildcards, 0) / config["trailmap_n_gpus"])
+            (30 + 0.4 * spim_size_gb(wildcards, 0) / config["trailmap_n_gpus"])
             * attempt
         ),
     params:
