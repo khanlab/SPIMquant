@@ -448,6 +448,17 @@ parse_args:
       by default).  Runs only inside the stain's inference mask.  Requires a
       GPU.
 
+      ``cellseg3d+<variant>`` – nucleus probability from one of CellSeg3D's
+      pretrained models (Achard et al., eLife 2025, doi:10.7554/eLife.99848):
+      ``cellseg3d+segresnet`` (suggested: fastest, best on 4x NeuN and YoPro
+      crops), ``cellseg3d+swinunetr`` or ``cellseg3d+wnet3d``
+      (``models.cellseg3d`` in the config).  Runs on a ~1.95 x 1.95 x 2.75 µm
+      grid (``cellseg3d_voxel_um``) and raw intensities.  Saves the
+      probability map; the mask is p >= 0.5, and the nuclei are counted from
+      it by the generic object methods (``components`` by default), so
+      touching nuclei can count as one.  Runs only inside the stain's
+      inference mask.  Requires a GPU.
+
       The object method is set separately (``--object_method``); the old
       ``+inst`` suffix is rejected.
     metavar: SPEC
@@ -1456,6 +1467,25 @@ models:
   delivr:
     role: mask
     url: https://github.com/erturklab/delivr_cfos/raw/51ef796da883ace0afbbf589630b0e756dd3c6d3/models/inference_weights.tar
+  # --seg_method STAIN=cellseg3d+<variant>: CellSeg3D's pretrained models
+  # (Achard et al., eLife 2025; weights MIT), pinned to a commit. Each archive
+  # holds one plain state dict (member). min_per_gb: minutes of runtime
+  # requested per GB of the stain's image at level 0.
+  cellseg3d:
+    role: mask
+    variants:
+      segresnet:
+        url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/SegResNet_latest.tar.gz
+        member: SegResNet_latest.pth
+        min_per_gb: 0.4
+      swinunetr:
+        url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/SwinUNetR_latest.tar.gz
+        member: SwinUNetR_latest.pth
+        min_per_gb: 0.7
+      wnet3d:
+        url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/wnet_latest.tar.gz
+        member: wnet_latest.pth
+        min_per_gb: 0.6
   lantern:
     role: mask
     # URL template for one fold of a LANTERN ensemble. {name} and {revision}
@@ -1936,6 +1966,9 @@ gpu_seg_method_fallbacks:
   lantern: gmm+n3k1
   acenuc: gmm+n3k1
   delivr: gmm+n3k1
+  cellseg3d+segresnet: gmm+n3k1
+  cellseg3d+swinunetr: gmm+n3k1
+  cellseg3d+wnet3d: gmm+n3k1
 gpu_object_method_fallbacks:
   daepeaks: components
 
@@ -1980,6 +2013,26 @@ delivr_n_gpus: 1
 delivr_blocks_in_flight: 6
 # The p >= threshold mask the object methods count (DELiVR's own cut is 0.5).
 delivr_mask_threshold: 0.5
+# cellseg3d (--seg_method STAIN=cellseg3d+<variant>; weights in
+# models.cellseg3d): settings, the same for every variant.
+# The grid, x y z in um, reached from the coarsest pyramid level at or below
+# cellseg3d_level by integer block averaging, as for acenuc; the closest one,
+# with a warning, if it cannot be reached. Chosen on crops of 4x NeuN and YoPro:
+# nuclei there are about as many voxels as the cells the models were trained
+# on. (The training voxels, 10.52 x 10.52 x 5 um, are too coarse for nuclei.)
+cellseg3d_voxel_um: [1.95, 1.95, 2.75]
+cellseg3d_level: 1
+# Stride of the 64^3 tiles (CellSeg3D: 25% overlap, gaussian-weighted).
+cellseg3d_stride: 48
+cellseg3d_chunk: 512
+cellseg3d_batch_size: 8
+cellseg3d_n_gpus: 1
+cellseg3d_blocks_in_flight: 6
+# The p >= threshold mask the object methods count.
+cellseg3d_mask_threshold:
+  segresnet: 0.5
+  swinunetr: 0.5
+  wnet3d: 0.5
 # Inference masks (--inference_regions, --inference_exclude_regions): atlas used
 # for region names without a SEG: prefix, and the margin kept around included
 # regions so registration error does not clip objects at their edge.

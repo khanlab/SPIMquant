@@ -39,6 +39,7 @@ The two adapters already in the repository are worked examples:
 - **`LanternEnsemble`** in `lantern_plaques.py` is a multi-fold ensemble with any number of folds, one shared encoder pass per batch, and per-tile conditioning statistics.  Its `predict_tiles` returns uint8 vote counts and `finalize` divides by the number of folds.
 - **`AceNuc`** in `acenuc.py` normalises per block (`prepare_block`), runs two models with different window sizes inside each tile, and stores uint8 probabilities on a fixed grid (`opener`, `halo_voxels`).
 - **`Delivr`** in `delivr.py` is a published network built from MONAI (`BasicUNet`), loaded from a checkpoint with `weights_only=True`, run on raw intensities at a pyramid level as is (`opener: open_level_array`), merged with gaussian weights and staged as uint8 probabilities (`store_dtype`, `finish_block`).
+- **`CellSeg3D`** in `cellseg3d.py` runs one of several published networks, chosen by a variant in the method name (`cellseg3d+segresnet`), each with its own tile normalisation and activation, on a fixed grid or the closest one the pyramid allows (`choose_grid`).
 - **`DaePeaks`** in `daepeaks.py` runs on another model's saved output and returns detected points per block (`finish_block`, `on_records`) instead of a stored image.
 
 ## Step by step
