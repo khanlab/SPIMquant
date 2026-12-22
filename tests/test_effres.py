@@ -146,3 +146,36 @@ def test_region_stats_ignore_voxels_without_value():
     assert stats[0, 3] == pytest.approx(0.75)  # 3 of the 4 voxels have a value
     assert np.isnan(stats[1, 0]) and stats[1, 3] == 0
     assert np.isnan(stats[2, 3])  # label absent from the image
+
+
+def test_slice_figure(tmp_path):
+    import nibabel as nib
+    from qc_effres_slices import make_figure
+
+    shape, aff = (30, 40, 20), np.diag([0.05, 0.05, 0.07, 1])
+    x, y, z = np.meshgrid(*(np.linspace(-1, 1, n) for n in shape), indexing="ij")
+    brain = x**2 + y**2 + z**2 < 0.8
+    nib.save(
+        nib.Nifti1Image(brain.astype(np.float32) * 500, aff), tmp_path / "bg.nii.gz"
+    )
+    nib.save(nib.Nifti1Image(brain.astype(np.uint8), aff), tmp_path / "mask.nii.gz")
+    maps = []
+    for stain in ("A", "B"):
+        path = tmp_path / f"{stain}.nii.gz"
+        nib.save(nib.Nifti1Image((brain * 4.0).astype(np.float32), aff), path)
+        maps.append(path)
+    out = tmp_path / "effresslices.png"
+    make_figure(maps, ["A", "B"], tmp_path / "bg.nii.gz", tmp_path / "mask.nii.gz", out)
+    assert out.stat().st_size > 10_000
+
+    nib.save(
+        nib.Nifti1Image(np.zeros((5, 5, 5), np.float32), aff), tmp_path / "bad.nii.gz"
+    )
+    with pytest.raises(ValueError):
+        make_figure(
+            [tmp_path / "bad.nii.gz"],
+            ["A"],
+            tmp_path / "bg.nii.gz",
+            tmp_path / "mask.nii.gz",
+            out,
+        )

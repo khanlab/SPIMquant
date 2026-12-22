@@ -918,3 +918,60 @@ rule qc_effres_roi_tsv:
         stains=stains,
     script:
         "../scripts/effres_roi_tsv.py"
+
+
+rule qc_effres_slices:
+    """Axial, coronal and sagittal slices of the effective resolution maps.
+
+    One row per stain, through the centre of the brain mask, over the
+    registration stain at registration_level, on a log colour scale shared by
+    all subjects (effres.display_range_um). Linked in the group QC report.
+    """
+    input:
+        maps=[
+            bids(
+                root=root,
+                datatype="micr",
+                stain=stain,
+                level=config["registration_level"],
+                desc="effres",
+                suffix="map.nii.gz",
+                **inputs["spim"].wildcards,
+            )
+            for stain in stains
+        ],
+        background=bids(
+            root=root,
+            datatype="micr",
+            stain=stain_for_reg,
+            level=config["registration_level"],
+            suffix="SPIM.nii.gz",
+            **inputs["spim"].wildcards,
+        ),
+        mask=bids(
+            root=root,
+            datatype="micr",
+            stain=stain_for_reg,
+            level=config["registration_level"],
+            desc="brain",
+            suffix="mask.nii.gz",
+            **inputs["spim"].wildcards,
+        ),
+    output:
+        png=bids(
+            root=root,
+            datatype="qc",
+            suffix="effresslices.png",
+            **inputs["spim"].wildcards,
+        ),
+    threads: 1
+    resources:
+        mem_mb=4000,
+        runtime=10,
+    params:
+        stains=stains,
+        vmin=config["effres"]["display_range_um"][0],
+        vmax=config["effres"]["display_range_um"][1],
+        title=lambda wildcards: "_".join(f"{k}-{v}" for k, v in wildcards.items()),
+    script:
+        "../scripts/qc_effres_slices.py"

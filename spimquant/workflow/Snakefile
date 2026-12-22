@@ -1735,6 +1735,16 @@ rule all_qc:
         )
         if not config["no_effres"]
         else [],
+        inputs["spim"].expand(
+            bids(
+                root=root,
+                datatype="qc",
+                suffix="effresslices.png",
+                **inputs["spim"].wildcards,
+            )
+        )
+        if not config["no_effres"]
+        else [],
         # Segmentation QC report: masks and objects of every stain and method
         inputs["spim"].expand(
             bids(

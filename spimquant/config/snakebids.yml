@@ -1522,7 +1522,8 @@ qc:
 # are read at once by each process (bounds memory). An Imaris file is read in
 # dask blocks of `read_chunks` (z, y, x) voxels of level 0 (zarr still reads its
 # native chunks underneath): one task per native chunk would cost ~2 GB per
-# process for a whole brain.
+# process for a whole brain. `display_range_um` is the log colour scale of the
+# slice figure (qc/*_effresslices.png), the same for every subject.
 effres:
   window: 128
   step: 64
@@ -1533,6 +1534,7 @@ effres:
   slab_spacing_um: 140.0
   strip_rows: 512
   read_chunks: [32, 512, 2048]
+  display_range_um: [1.6, 40.0]
 
 masking:
   gmm_init_k: 9

@@ -126,6 +126,10 @@ outputs:
   map.json: >-
     Parameters and summary statistics (median, 10th and 90th percentiles, in
     um) of the effective resolution map.
+  effresslices.png: >-
+    Axial, coronal and sagittal slices of the effective resolution map of every
+    stain through the centre of the brain mask, over the registration stain,
+    on a log colour scale shared by all subjects (`effres.display_range_um`).
   windows.npz: >-
     Effective resolution of each window (`desc-effres`, um, NaN outside
     tissue) with the level-0 coordinates of the window centres, to recompute
