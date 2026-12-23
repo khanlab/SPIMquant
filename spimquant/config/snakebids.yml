@@ -685,6 +685,12 @@ parse_args:
     action: store_true
     default: False
 
+  --no_effres:
+    group: "QC"
+    help: "do not map the effective lateral resolution of every stain (micr/*_desc-effres_map.nii.gz, in um, at --registration_level, and its table per atlas region, tabular/*_effresstats.tsv). The map is measured on the raw level-0 image, reading one storage chunk in z out of two."
+    action: store_true
+    default: False
+
   --qc_roi_zoom_bg_n4:
     group: "QC"
     help: "Use n4 bias-field corrected OME-Zarr as background image in the ROI zoom montage QC figures instead of the raw SPIM (only effective when --correction_method n4) (default: %(default)s)"
@@ -1525,6 +1531,29 @@ qc:
     YOPRO: [YoPro, YoPro1]
     Abeta: [BetaAmyloid]
 
+# Effective lateral resolution map (rule qc_effres, turned off by --no_effres):
+# in windows of `window` px of the raw level-0 image, one every `step` px, on
+# axial slabs of `planes` planes `plane_step` voxels apart, one slab every
+# ~`slab_spacing_um` (rounded to whole storage chunks in z), the finest
+# half-period whose power exceeds `threshold` x the white-noise floor; the
+# noise s.d. is taken from the first `noise_planes` planes; `strip_rows` rows
+# are read at once by each process (bounds memory). An Imaris file is read in
+# dask blocks of `read_chunks` (z, y, x) voxels of level 0 (zarr still reads its
+# native chunks underneath): one task per native chunk would cost ~2 GB per
+# process for a whole brain. `display_range_um` is the log colour scale of the
+# slice figure (qc/*_effresslices.png), the same for every subject.
+effres:
+  window: 128
+  step: 64
+  planes: 8
+  plane_step: 4
+  noise_planes: 2
+  threshold: 4.0
+  slab_spacing_um: 140.0
+  strip_rows: 512
+  read_chunks: [32, 512, 2048]
+  display_range_um: [1.6, 40.0]
+
 masking:
   gmm_init_k: 9
   gmm_min_k: 2
@@ -2115,6 +2144,21 @@ column_descriptions:
     LongName: Volume
     Description: Physical volume of the atlas region (per-region tables) or of the object (object tables, nvoxels x voxel volume).
     Units: mm^3
+  effres:
+    LongName: Effective lateral resolution (median)
+    Description: Median over the region of the effective lateral resolution map, the finest in-plane half-period whose power exceeds 4 x the white-noise floor in windows of the raw image (blur and signal-to-noise ratio combined; lower is better). Measured in windows of ~200 um, so small regions mostly reflect their surroundings.
+    Units: um
+  effresp10:
+    LongName: Effective lateral resolution (10th percentile)
+    Description: 10th percentile over the region of the effective lateral resolution map.
+    Units: um
+  effresp90:
+    LongName: Effective lateral resolution (90th percentile)
+    Description: 90th percentile over the region of the effective lateral resolution map.
+    Units: um
+  effrescov:
+    LongName: Effective resolution coverage
+    Description: Fraction of the region's voxels with an effective resolution value (inside the brain mask and near a measured window).
   objvolume:
     LongName: Mean object volume
     Description: Mean physical volume of the objects in the region.
