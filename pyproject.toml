@@ -82,8 +82,8 @@ gcsfs = ">=2025.5.1,<2026"
 s3fs = ">=2025.5.1,<2026"
 universal-pathlib = ">=0.2.6,<0.3"
 # image I/O and processing
-# 0.22.4: N4 field and mask applied without a half-voxel offset (zarrnii#292)
-zarrnii = ">=0.22.4,<0.23.0"
+# 0.23.0: N4 field and mask applied without a half-voxel offset (zarrnii#292)
+zarrnii = ">=0.23.0,<0.24.0"
 zarr = ">=3.1.6,<4"
 dask = ">=2026.3.0"
 h5py = ">=3.14.0"
