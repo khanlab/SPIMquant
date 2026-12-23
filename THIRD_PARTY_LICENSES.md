@@ -120,10 +120,11 @@ such as CC-BY-NC-4.0.
 
 ### vesselFM (vessel segmentation)
 
-- Weights: <https://huggingface.co/bwittmann/vesselFM> (`vesselFM_base.pt`),
-  under the "vesselFM Open RAIL++-M" licence distributed with them: use
-  "solely for research purposes" and "solely for non-commercial use", and its
-  use-based restrictions must be passed on with any redistribution. Code
+- Weights: <https://huggingface.co/bwittmann/vesselFM> (`vesselFM_all.pt`),
+  under the "vesselFM Research and Noncommercial Model License" distributed
+  with them (based on OpenRAIL++-M): no use for purposes other than research or
+  for commercial purposes, which also applies to the outputs, and these
+  restrictions must be passed on with any redistribution. Code
   (<https://github.com/bwittmann/vesselFM>): GPL-3.0.
 - Cite: Wittmann B, Wattenberg Y, Amiranashvili T, Shit S, Menze B. vesselFM:
   A Foundation Model for Universal 3D Blood Vessel Segmentation. CVPR 2025,

@@ -329,7 +329,7 @@ pixi run -e gpu spimquant /bids /output participant --seg_method YoPro=cellseg3d
 
 **Validation and limitations.**
 
-- **Checked on crops, not validated.** Three isocortex crops of one 4× brain; there are no hand counts. The references are `acenuc` + `daepeaks` centres (NeuN) and difference-of-gaussians peaks of the raw image (YoPro). `segresnet` was run without local contrast normalisation here; with it, it finds as many of the reference nuclei in isocortex and striatum.
+- **Checked on crops, not validated.** Three isocortex crops of one 4× brain; there are no hand counts. The references are `acenuc` + `daepeaks` centres (NeuN) and difference-of-gaussians peaks of the raw image (YoPro). `segresnet` was run without local contrast normalisation here; with it, it found as many of the reference nuclei on a separate cortex/striatum crop.
 
 | | NeuN: reference nuclei in the mask | NeuN objects/mm³ (reference 52,700) | YoPro: reference nuclei in the mask | YoPro objects/mm³ (reference 68,600) |
 |---|---|---|---|---|
@@ -351,10 +351,31 @@ pixi run -e gpu spimquant /bids /output participant --seg_method YoPro=cellseg3d
     | Medulla | 20,700 | 35,900 | 5,600 | 8,000 |
 
 - **Dense layers merge.** In the granule layer of the cerebellum no variant separates nuclei; counts there are far too low.
-- **Run time.** `segresnet` took 3.5 h per stain on a whole 4× brain (about 1 TB per stain at full resolution, one L40S), most of it reading. `swinunetr` and `wnet3d` have not been run on a whole brain; their runtime requests are estimates.
+- **Run time.** `segresnet` took 3.5 h per stain on a whole 4× brain (about 1 TB per stain at full resolution, one L40S); the network itself is a small part of that. `swinunetr` and `wnet3d` have not been run on a whole brain; their runtime requests are estimates.
 - **Other low-contrast results.** On raw intensities `swinunetr` also finds almost no nuclei in low-contrast tissue; `wnet3d` finds more of them but merges neighbours more.
 - **GPU required.** Without a GPU, a default `cellseg3d` method falls back to `gmm+n3k1` (`gpu_seg_method_fallbacks`). Asking for it on the command line without a GPU is an error.
 - **Citation.** Please cite: Achard C, Kousi T, Vidal M, et al. CellSeg3D, Self-supervised 3D cell segmentation for fluorescence microscopy. *eLife* (2025). [doi:10.7554/eLife.99848](https://doi.org/10.7554/eLife.99848)
+
+---
+
+### Vessels: vesselFM
+
+The vessel stain (CD31, lectin) is segmented with vesselFM ([Wittmann et al., CVPR 2025](https://openaccess.thecvf.com/content/CVPR2025/html/Wittmann_vesselFM_A_Foundation_Model_for_Universal_3D_Blood_Vessel_Segmentation_CVPR_2025_paper.html)), unless `--no_vessels` is given. The weights come from `models.vesselfm.url` in the config, a URL or a local path, and are for non-commercial research use only (see `THIRD_PARTY_LICENSES.md`).
+
+**The default checkpoint changed.** SPIMquant up to v0.14.0 used `vesselFM_base.pt`, which its authors have since removed from Hugging Face. The default is now their `vesselFM_all.pt`, pinned to a commit. The two do not give identical masks, so **do not mix them within a study**. On 20 cortical and subcortical crops of four 4× CD31 brains (level 0, threshold 0.5):
+
+- where vessels are clearly visible (two brains) the same vessels are found (centreline Dice 0.89–0.96, Dice 0.83–0.93), and the vessel fraction is about 5 % higher (1–17 % by crop);
+- in the two brains with dim or blurred deep tissue the masks differ more (vessel fraction 11 % and 17 % higher on average). In the worst crop, where hardly any vessel can be made out by eye, Dice is 0.27; neither mask is reliable there.
+
+To continue a study started with the old checkpoint, use a copy of it, such as `resources/models/vesselfm.pt` in the output folder of an earlier run (sha256 `6da4fbd06dd9c3b597e5d50cc628deb3026919ff126d01afbd13ac8fe22ee10c`). Copy it somewhere outside the output folder and give its path in a `--configfile`:
+
+```yaml
+models:
+  vesselfm:
+    url: /path/to/vesselfm.pt
+```
+
+The weights are copied to `resources/models/` under their own file name, so a run in an existing output folder does not pick up the previous checkpoint by accident. If new vessel masks are needed there, the existing ones are recomputed with the new checkpoint too. `--reuse_outputs vessels` recomputes the vessels when `models.vesselfm.url` differs from that of the run being reused.
 
 ---
 

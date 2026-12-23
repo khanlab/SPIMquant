@@ -303,4 +303,4 @@ outputs:
   buildtemplate: Working directory of the cohort template build (FireANTs).
   # models
   model.pt: LANTERN model weights (one per fold).
-  vesselfm.pt: vesselFM model weights.
+  vesselFM_all.pt: vesselFM model weights (named after the checkpoint).
