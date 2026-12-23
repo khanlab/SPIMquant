@@ -582,13 +582,13 @@ def sampled_frangi(eig_samples, gammas, alpha=0.001, beta=1.0):
     return np.max(np.stack(resp), axis=0)
 
 
-def estimate_threshold(frangi_values, method="yen", factor=0.05, quantile=0.99):
+def estimate_threshold(frangi_values, method="yen", factor=0.01, quantile=0.99):
     """Global fibre-mask threshold on the Frangi response.
 
     ``method`` is ``"quantile"`` (``factor`` times the ``quantile`` of the
     responses: a fixed fraction of the response of the strongest fibres, so
     it follows the staining contrast of the sample; the response grows with
-    the square of the contrast below saturation, so 0.05 is about a quarter
+    the square of the contrast below saturation, so 0.01 is about a tenth
     of the contrast of the strongest fibres), ``"yen"`` (as Foa3D),
     ``"otsu"`` or ``"li"``, or a number, used as the threshold itself.  All
     but the last use the *positive* sampled responses (most tissue voxels are
@@ -1173,7 +1173,7 @@ def sample_frangi_parameters(
     threshold_method="yen",
     seed=0,
     psf_sigma_um=None,
-    threshold_factor=0.05,
+    threshold_factor=0.01,
     threshold_quantile=0.99,
 ):
     """Estimate global ``gammas`` and fibre threshold from sampled chunks.
