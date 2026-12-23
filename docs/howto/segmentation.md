@@ -318,7 +318,7 @@ The F1 values are on the paper's own data, with 80 % of it for training. On our 
 - **Mask method.** The probability is saved (`desc-cellseg3d+<variant>_probseg`, uint8 0–100), and the mask is p ≥ 0.5 (`cellseg3d_mask_threshold`, per variant). Nuclei are counted from the mask by `components` (default) or `watershed`.
 - **Probability.** It is the activation the models were trained with: a sigmoid, or for WNet3D the softmax of its foreground channel. CellSeg3D's napari plugin instead stretches each window's output to [0, 1] and thresholds that. On a window without cells this gives false positives (99 % of an empty crop with SwinUNETR), and overlapping windows end up on different scales. The plugin's thresholds (0.3, 0.4, 0.6) therefore do not apply here.
 - **Grid.** `cellseg3d_voxel_um`, 1.95 × 1.95 × 2.75 µm, reached by integer block averaging as for `acenuc`. If the pyramid cannot reach it, the closest grid is used and a warning is printed (1.625 × 1.625 × 4 µm data are read at level 0 as is). This is not the training voxel size, 10.52 × 10.52 × 5 µm ([IDR idr0066](https://github.com/IDR/idr0066-voigt-mesospim)): the labelled neurons were about 10 × 5 × 5 voxels there, and nuclei are that size at about 2 µm. On coarser grids the models found far fewer nuclei.
-- **Intensities.** Raw. Each 64³ tile is clipped to its 1st–99th percentile (WNet3D: rescaled to 0–100), as in CellSeg3D.
+- **Intensities.** Each 64³ tile is clipped to its 1st–99th percentile (WNet3D: rescaled to 0–100), as in CellSeg3D. For `segresnet` the image is first normalised to its local mean and standard deviation (`cellseg3d_local_contrast`, per variant; `cellseg3d_local_contrast_um`, 25 µm), which CellSeg3D does not do: on raw intensities the model misses most nuclei where contrast is low. It is off for `swinunetr`, which then finds nuclei in noise, and for `wnet3d`.
 - **Tiling.** 64³ tiles at stride 48 (25 % overlap), merged with gaussian weights, only inside the stain's inference mask.
 
 ```bash
@@ -329,7 +329,7 @@ pixi run -e gpu spimquant /bids /output participant --seg_method YoPro=cellseg3d
 
 **Validation and limitations.**
 
-- **Checked on crops, not validated.** Three isocortex crops of one 4× brain; there are no hand counts. The references are `acenuc` + `daepeaks` centres (NeuN) and difference-of-gaussians peaks of the raw image (YoPro).
+- **Checked on crops, not validated.** Three isocortex crops of one 4× brain; there are no hand counts. The references are `acenuc` + `daepeaks` centres (NeuN) and difference-of-gaussians peaks of the raw image (YoPro). `segresnet` was run without local contrast normalisation here; with it, it finds as many of the reference nuclei in isocortex and striatum.
 
 | | NeuN: reference nuclei in the mask | NeuN objects/mm³ (reference 52,700) | YoPro: reference nuclei in the mask | YoPro objects/mm³ (reference 68,600) |
 |---|---|---|---|---|
@@ -338,7 +338,21 @@ pixi run -e gpu spimquant /bids /output participant --seg_method YoPro=cellseg3d
 | `wnet3d` | 97 % | 16,000 | 100 % | 63,400 |
 
 - **Touching nuclei merge.** In NeuN one object holds two to four reference nuclei, and `watershed` splits few of them, so NeuN counts are far too low. Use `acenuc` with `daepeaks` to count NeuN.
-- **Dim tissue.** `segresnet` and `swinunetr` found almost no YoPro nuclei in a low-contrast thalamus crop.
+- **Deep, blurred tissue is undercounted.** Local contrast normalisation helps but does not recover nuclei the image does not resolve. Do not read low counts there, or left–right differences, as biology without checking the image. Whole-brain densities (objects/mm³, both hemispheres) of one 4× brain with `segresnet`:
+
+    | | YoPro, raw input | YoPro, local contrast | NeuN, raw input | NeuN, local contrast |
+    |---|---|---|---|---|
+    | Isocortex | 52,100 | 55,600 | 14,100 | 16,100 |
+    | Striatum | 53,100 | 62,300 | 14,900 | 20,100 |
+    | Thalamus | 15,700 | 33,500 | 5,300 | 11,300 |
+    | Hypothalamus | 8,400 | 31,700 | 6,400 | 12,400 |
+    | Midbrain | 17,000 | 32,200 | 7,100 | 11,300 |
+    | Pons | 3,800 | 15,200 | 3,000 | 5,800 |
+    | Medulla | 20,700 | 35,900 | 5,600 | 8,000 |
+
+- **Dense layers merge.** In the granule layer of the cerebellum no variant separates nuclei; counts there are far too low.
+- **Run time.** `segresnet` took 3.5 h per stain on a whole 4× brain (about 1 TB per stain at full resolution, one L40S), most of it reading. `swinunetr` and `wnet3d` have not been run on a whole brain; their runtime requests are estimates.
+- **Other low-contrast results.** On raw intensities `swinunetr` also finds almost no nuclei in low-contrast tissue; `wnet3d` finds more of them but merges neighbours more.
 - **GPU required.** Without a GPU, a default `cellseg3d` method falls back to `gmm+n3k1` (`gpu_seg_method_fallbacks`). Asking for it on the command line without a GPU is an error.
 - **Citation.** Please cite: Achard C, Kousi T, Vidal M, et al. CellSeg3D, Self-supervised 3D cell segmentation for fluorescence microscopy. *eLife* (2025). [doi:10.7554/eLife.99848](https://doi.org/10.7554/eLife.99848)
 

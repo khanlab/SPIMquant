@@ -1470,8 +1470,8 @@ models:
   # --seg_method STAIN=cellseg3d+<variant>: CellSeg3D's pretrained models
   # (Achard et al., eLife 2025; weights MIT), pinned to a commit. Each archive
   # holds one plain state dict (member). min_per_gb: minutes of runtime
-  # requested per GB of the stain's image at level 0: about 1.9x the time segresnet
-  # took on a whole brain (L40S); swinunetr and wnet3d are scaled from their
+  # requested per GB of the stain's image at level 0: about 2x the time segresnet
+  # took on a whole brain (L40S, with local contrast); swinunetr and wnet3d are scaled from their
   # speed on crops, not timed on a whole brain.
   cellseg3d:
     role: mask
