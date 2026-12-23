@@ -53,8 +53,8 @@ rule run_cellseg3d:
     tiled-inference engine.
 
     On the grid closest to cellseg3d_voxel_um that integer block averaging of a
-    pyramid level gives, on raw intensities (each tile normalised as CellSeg3D
-    does). Blocks and tiles with no voxel of the stain's inference mask are
+    pyramid level gives, each tile normalised as CellSeg3D does, after local
+    contrast normalisation for the variants in cellseg3d_local_contrast. Blocks and tiles with no voxel of the stain's inference mask are
     skipped, and the probability is 0 outside it. Writes round(100 p) as uint8.
     """
     input:
@@ -74,8 +74,9 @@ rule run_cellseg3d:
         tasks_per_gpu=0,
         nodes=1,
         cpus_per_gpu=8,
-        # as for run_acenuc: the same grid and block size
-        mem_mb=scaled_mem_mb(64000, 25, 0),
+        # run_acenuc's grid and block size, but with local contrast a wider halo
+        # (1.6x the voxels per block)
+        mem_mb=scaled_mem_mb(110000, 25, 0),
         # staging store of the uint8 probability, read back for the pyramid
         disk_mb=262144,
         runtime=lambda wildcards, attempt: int(
@@ -98,6 +99,10 @@ rule run_cellseg3d:
         batch_size=config["cellseg3d_batch_size"],
         n_gpus=config["cellseg3d_n_gpus"],
         blocks_in_flight=config["cellseg3d_blocks_in_flight"],
+        local_contrast=lambda wildcards: config["cellseg3d_local_contrast"][
+            wildcards.variant
+        ],
+        contrast_um=config["cellseg3d_local_contrast_um"],
         read_procs=config["inference_read_procs"],
     script:
         "../scripts/cellseg3d.py"

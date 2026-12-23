@@ -14,7 +14,11 @@ Inference contract, and where it differs from CellSeg3D's napari plugin
 crops of a 4x brain):
 
 - input: each 64^3 tile clipped to its 1st-99th percentile (not rescaled),
-  except WNet3D, which rescales the tile to [0, 100];
+  except WNet3D, which rescales the tile to [0, 100].  The clipped tile keeps
+  its raw scale, so SegResNet found almost nothing where contrast is low (the
+  blurred centre of the brain).  With ``local_contrast`` (config
+  ``cellseg3d_local_contrast``, on for SegResNet) the block is first normalised
+  to its local mean and sd, on one fixed scale;
 - probability: the activation each model was trained with, a sigmoid
   (SegResNet, SwinUNETR; Dice losses with ``sigmoid=True``) or softmax
   channel 1 (WNet3D).  The plugin instead stretches every window's raw output
@@ -44,6 +48,16 @@ from tiled_inference import ModelAdapter
 
 #: the tile every model was trained on
 TILE = 64
+
+# Local contrast normalisation.  Statistics are computed on 4^3 block means and
+# noise on 64^3 cells; blocks start on multiples of 64 and are read with a halo
+# of 64, so neighbouring blocks compute the same values where they overlap.
+LC_BIN = 4
+LC_CELL = 64
+#: where the gaussian is cut off, in sigmas
+LC_TRUNCATE = 3.0
+#: intensities the normalised image is put on (sharp 4x cortex, NeuN and YoPro)
+LC_MEAN, LC_SD = 350.0, 100.0
 
 
 # ----------------------------------------------------------------- networks
@@ -102,6 +116,85 @@ def load_cellseg3d(variant, path, device):
     return net.to(device).eval()
 
 
+# ----------------------------------------------------------------- local contrast
+
+
+def _pad_to(x, k):
+    """(z, y, x) tensor, edge-padded at the end to multiples of k, as (1, 1, ...)."""
+    pad = [p for n in reversed(x.shape) for p in (0, -n % k)]
+    return torch.nn.functional.pad(x[None, None], pad, mode="replicate")
+
+
+def _gaussian(x, sigmas):
+    """Separable gaussian of a (1, 1, z, y, x) tensor, edges replicated."""
+    for axis, sigma in enumerate(sigmas):
+        r = max(1, int(LC_TRUNCATE * sigma + 0.5))
+        k = torch.exp(-0.5 * (torch.arange(-r, r + 1, dtype=x.dtype) / sigma) ** 2)
+        shape, pad = [1] * 5, [0] * 6
+        shape[axis + 2] = -1
+        pad[2 * (2 - axis)] = pad[2 * (2 - axis) + 1] = r
+        x = torch.nn.functional.conv3d(
+            torch.nn.functional.pad(x, pad, mode="replicate"),
+            (k / k.sum()).view(shape),
+        )
+    return x
+
+
+def _upsample(x, factor, shape):
+    x = torch.nn.functional.interpolate(
+        x, scale_factor=factor, mode="trilinear", align_corners=False
+    )
+    return x[0, 0][tuple(slice(0, n) for n in shape)]
+
+
+def noise_cells(vol):
+    """White-noise sd in each LC_CELL^3 cell of (z, y, x) `vol`.
+
+    From second differences along x, which cancel slow structure; the median
+    ignores the few that nuclei make large.
+    """
+    n = [-(-s // LC_CELL) for s in vol.shape]
+    out = np.zeros(n, np.float32)
+    for idx in np.ndindex(*n):
+        # every other z and y is plenty for a median
+        c = vol[tuple(slice(i * LC_CELL, (i + 1) * LC_CELL) for i in idx)][::2, ::2]
+        if c.shape[2] >= 3:
+            d = np.abs(c[..., 2:] - 2 * c[..., 1:-1] + c[..., :-2])
+            out[idx] = 1.4826 * np.median(d) / math.sqrt(6)
+        else:  # a sliver at the edge of the image: the cell before it
+            out[idx] = out[idx[:2] + (max(idx[2] - 1, 0),)]
+    return out
+
+
+def local_contrast(vol, voxel_zyx_um, sigma_um):
+    """(z, y, x) `vol` normalised to its local mean and sd.
+
+    LC_MEAN + LC_SD (v - mean) / sqrt(var + noise^2), mean and var under a
+    gaussian of `sigma_um`.  The noise term keeps air and structureless tissue
+    from being stretched until their noise looks like nuclei.
+    """
+    x = torch.from_numpy(np.ascontiguousarray(vol, dtype=np.float32))
+    offset = x.median()  # var from float32 squares: keep them small
+    x = _pad_to(x - offset, LC_BIN)
+    sigmas = [sigma_um / v / LC_BIN for v in voxel_zyx_um]
+    pool = torch.nn.functional.avg_pool3d
+    mean = _gaussian(pool(x, LC_BIN), sigmas)
+    var = (_gaussian(pool(x * x, LC_BIN), sigmas) - mean**2).clamp_min_(0)
+    x = x[0, 0][tuple(slice(0, n) for n in vol.shape)]
+    x = x - _upsample(mean, LC_BIN, vol.shape)
+    noise = torch.from_numpy(noise_cells(np.asarray(vol, np.float32)))[None, None]
+    sd = _upsample(var, LC_BIN, vol.shape)
+    sd = sd.add_(_upsample(noise**2, LC_CELL, vol.shape)).clamp_min_(1.0).sqrt_()
+    return x.div_(sd).mul_(LC_SD).add_(LC_MEAN).numpy()
+
+
+def local_contrast_halo(voxel_zyx_um, sigma_um, overlap):
+    """Halo that gives every tile of a block's core its full neighbourhood,
+    rounded up to whole noise cells."""
+    reach = LC_TRUNCATE * sigma_um / min(voxel_zyx_um) + LC_BIN + overlap
+    return LC_CELL * math.ceil(reach / LC_CELL)
+
+
 # ----------------------------------------------------------------- tiles
 
 
@@ -140,13 +233,22 @@ class CellSeg3D(ModelAdapter):
     # gaussian merge accumulates float32; the staged block is round(100 p)
     store_dtype = np.uint8
 
-    def __init__(self, variant, model_path):
+    def __init__(self, variant, model_path, voxel_zyx_um=None, contrast_um=None):
+        """`contrast_um`: sigma of the local contrast normalisation (None: off),
+        which needs the grid's `voxel_zyx_um`."""
         self.variant = variant
         self.model_path = model_path
+        self.voxel_zyx_um = voxel_zyx_um
+        self.contrast_um = contrast_um
         self.out_labels = [f"cellseg3d+{variant}"]
 
     def load(self, device):
         return load_cellseg3d(self.variant, self.model_path, device)
+
+    def prepare_block(self, vol, inner):
+        if self.contrast_um is None:
+            return vol
+        return local_contrast(vol, self.voxel_zyx_um, self.contrast_um)
 
     def predict_tiles(self, net, tiles):
         return tile_probability(self.variant, net, tiles)[None]
@@ -159,7 +261,8 @@ class CellSeg3D(ModelAdapter):
         return merged  # uint8, 100 p
 
     def describe(self):
-        return f"cellseg3d: {self.variant} {self.model_path}"
+        contrast = f"{self.contrast_um:g} um" if self.contrast_um else "off"
+        return f"cellseg3d: {self.variant} {self.model_path}, local contrast {contrast}"
 
 
 # ----------------------------------------------------------------- grid
@@ -223,6 +326,7 @@ def main():
     start_level = int(params.start_level)
     target_zyx = [float(v) for v in params.voxel_um][::-1]  # config is x, y, z
 
+    torch.set_num_threads(max(1, int(snakemake.threads)))  # not the whole node's
     with get_dask_client("threads", snakemake.threads):
         scales = {}
         for lv in range(start_level, -1, -1):
@@ -253,6 +357,12 @@ def main():
             factors=factors,
             **kw,
         )
+        voxel_zyx = [axis_scale_um(znimg, d) for d in ("z", "y", "x")]
+        contrast_um = float(params.contrast_um) if params.local_contrast else None
+        halo = None
+        if contrast_um:
+            overlap = TILE - int(params.stride)
+            halo = local_contrast_halo(voxel_zyx, contrast_um, overlap)
         config = TilingConfig(
             tile=TILE,
             stride=int(params.stride),
@@ -260,8 +370,11 @@ def main():
             chunk=int(params.chunk),
             merge_mode="gaussian",
             n_gpus=n_gpus,
+            halo_voxels=halo,
         )
-        adapter = CellSeg3D(snakemake.wildcards.variant, snakemake.input.model)
+        adapter = CellSeg3D(
+            snakemake.wildcards.variant, snakemake.input.model, voxel_zyx, contrast_um
+        )
         with run_inference(
             adapter,
             spec,

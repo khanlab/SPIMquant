@@ -1479,7 +1479,7 @@ models:
       segresnet:
         url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/SegResNet_latest.tar.gz
         member: SegResNet_latest.pth
-        min_per_gb: 0.25
+        min_per_gb: 0.4
       swinunetr:
         url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/SwinUNetR_latest.tar.gz
         member: SwinUNetR_latest.pth
@@ -2030,6 +2030,16 @@ cellseg3d_chunk: 512
 cellseg3d_batch_size: 8
 cellseg3d_n_gpus: 1
 cellseg3d_blocks_in_flight: 6
+# Normalise the image to its local mean and sd (gaussian of
+# cellseg3d_local_contrast_um) before the model. Without it segresnet misses
+# most nuclei where contrast is low, e.g. the centre of the brain. Off for
+# swinunetr, which then finds nuclei in noise, and wnet3d, which rescales each
+# tile itself.
+cellseg3d_local_contrast:
+  segresnet: true
+  swinunetr: false
+  wnet3d: false
+cellseg3d_local_contrast_um: 25
 # The p >= threshold mask the object methods count.
 cellseg3d_mask_threshold:
   segresnet: 0.5

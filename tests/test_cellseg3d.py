@@ -123,6 +123,62 @@ def test_normalisation_is_per_tile(mods):
     )
 
 
+VOXEL = (2.75, 1.95, 1.95)
+
+
+def _blobs(shape, seed=0, amplitude=40.0, background=300.0, noise=5.0):
+    """Nuclei-like gaussian blobs on a background, with white noise."""
+    from scipy import ndimage as ndi
+
+    rng = np.random.default_rng(seed)
+    v = np.zeros(shape, np.float32)
+    v[tuple(rng.integers(0, n, np.prod(shape) // 4000) for n in shape)] = 1
+    v = ndi.gaussian_filter(v, (1.2, 1.7, 1.7))
+    v *= amplitude / v.max()
+    return (background + v + rng.normal(0, noise, shape)).astype(np.float32)
+
+
+def test_local_contrast_removes_scale_and_offset(mods):
+    v = _blobs((64, 96, 96))
+    a = mods["cs"].local_contrast(v, VOXEL, 25.0)
+    b = mods["cs"].local_contrast(v * 3 + 1000, VOXEL, 25.0)
+    assert a.dtype == np.float32 and a.shape == v.shape
+    np.testing.assert_allclose(a, b, atol=0.5)
+    assert abs(a.mean() - mods["cs"].LC_MEAN) < 5
+
+
+def test_local_contrast_does_not_stretch_noise(mods):
+    """Pure noise gets at most 1/sqrt(2) of the target sd; constant air stays flat."""
+    noise = _blobs((64, 96, 96), amplitude=0.0)
+    out = mods["cs"].local_contrast(noise, VOXEL, 25.0)
+    assert out.std() < 0.75 * mods["cs"].LC_SD
+    flat = mods["cs"].local_contrast(np.zeros((64, 70, 65), np.float32), VOXEL, 25.0)
+    assert np.isfinite(flat).all()
+    assert np.allclose(flat, mods["cs"].LC_MEAN)
+
+
+def test_local_contrast_has_no_block_seams(mods):
+    """A block with its halo gives the whole image's values on core + overlap."""
+    cs, overlap = mods["cs"], 16
+    halo = cs.local_contrast_halo(VOXEL, 25.0, overlap)
+    assert halo == 64
+    v = _blobs((70, 80, 384))
+    v += np.linspace(0, 200, v.shape[2], dtype=np.float32)  # uneven background
+    v[..., 200:] *= 1.5
+    whole = cs.local_contrast(v, VOXEL, 25.0)
+    block = cs.local_contrast(v[..., 192 - halo :], VOXEL, 25.0)
+    np.testing.assert_allclose(
+        block[..., halo - overlap :], whole[..., 192 - overlap :], atol=0.5
+    )
+
+
+def test_prepare_block_only_with_local_contrast(mods):
+    v = _blobs((16, 32, 32))
+    assert mods["cs"].CellSeg3D("wnet3d", "unused").prepare_block(v, None) is v
+    on = mods["cs"].CellSeg3D("segresnet", "unused", VOXEL, 25.0)
+    assert not np.allclose(on.prepare_block(v, None), v)
+
+
 def test_finish_block_zeroes_outside_brain_as_uint8(mods):
     adapter = mods["cs"].CellSeg3D("segresnet", "unused")
     merged = np.full((1, 4, 4, 4), 0.734, np.float32)
@@ -171,5 +227,6 @@ def test_seg_plan_and_config_know_every_variant(mods, config):
     models = config["models"]["cellseg3d"]
     assert set(models["variants"]) == set(VARIANTS)
     assert set(config["cellseg3d_mask_threshold"]) == set(VARIANTS)
+    assert set(config["cellseg3d_local_contrast"]) == set(VARIANTS)
     assert set(names) <= set(config["gpu_seg_method_fallbacks"])
     p.check_model_roles(config["models"])
