@@ -1,8 +1,21 @@
+# Weights: a URL (fetched once with storage()) or a local path. The copy in the
+# output folder keeps the checkpoint's own file name, so that another checkpoint
+# is a different target, never a stale copy of the previous one.
+vesselfm_weights = os.path.expandvars(str(config["models"]["vesselfm"]["url"]))
+vesselfm_model_path = "resources/models/" + os.path.basename(
+    vesselfm_weights.split("?")[0]
+)
+
+
 rule import_vesselfm_model:
     input:
-        model=storage(config["models"]["vesselfm"]["url"]),
+        model=(
+            storage(vesselfm_weights)
+            if "://" in vesselfm_weights
+            else vesselfm_weights
+        ),
     output:
-        "resources/models/vesselfm.pt",
+        vesselfm_model_path,
     localrule: True
     shell:
         "cp {input} {output}"
@@ -18,7 +31,7 @@ rule run_vesselfm:
     input:
         spim=spim_input,
         spim_json=spim_json_input,
-        model_path="resources/models/vesselfm.pt",
+        model_path=vesselfm_model_path,
         # the brain mask, or the stain's --inference_regions (inference_mask.smk)
         mask=inference_mask_input,
     output:

@@ -1450,7 +1450,10 @@ templates:
 models:
   vesselfm:
     role: mask
-    url: https://huggingface.co/bwittmann/vesselFM/resolve/main/vesselFM_base.pt
+    # The authors' default checkpoint, pinned to a commit. SPIMquant <= 0.14 used
+    # vesselFM_base.pt, since removed from Hugging Face; to keep using a copy of
+    # it, give its path here (see docs/howto/segmentation.md).
+    url: https://huggingface.co/bwittmann/vesselFM/resolve/60fe0454ab8718e766e96390e13f1a199b5f6148/vesselFM_all.pt
   # --seg_method STAIN=delivr: DELiVR c-Fos network (Kaltenecker et al., Nat
   # Methods 2024), from erturklab/delivr_cfos (MIT), pinned to a commit.
   delivr:
