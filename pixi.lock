@@ -639,8 +639,8 @@ environments:
       - conda: https://prefix.dev/akhanf/khanlab/noarch/ngff-zarr-0.34.0-pyh4616a5c_0.conda
       - conda: https://prefix.dev/akhanf/khanlab/noarch/snakebids-0.18.0-pyh4616a5c_0.conda
       - conda: https://prefix.dev/akhanf/khanlab/noarch/vesselfm-0.2.2-pyh4616a5c_0.conda
-      - conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.22.3-pyh4616a5c_0.conda
-      - conda_source: spimquant[74d143be] @ .
+      - conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.23.0-pyh4616a5c_0.conda
+      - conda_source: spimquant[74ac18a9] @ .
   dev:
     channels:
     - url: https://conda.anaconda.org/conda-forge/
@@ -1434,8 +1434,8 @@ environments:
       - conda: https://prefix.dev/akhanf/khanlab/noarch/ngff-zarr-0.34.0-pyh4616a5c_0.conda
       - conda: https://prefix.dev/akhanf/khanlab/noarch/snakebids-0.18.0-pyh4616a5c_0.conda
       - conda: https://prefix.dev/akhanf/khanlab/noarch/vesselfm-0.2.2-pyh4616a5c_0.conda
-      - conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.22.3-pyh4616a5c_0.conda
-      - conda_source: spimquant[74d143be] @ .
+      - conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.23.0-pyh4616a5c_0.conda
+      - conda_source: spimquant[74ac18a9] @ .
   dev-only:
     channels:
     - url: https://conda.anaconda.org/conda-forge/
@@ -2783,8 +2783,8 @@ environments:
       - conda: https://prefix.dev/akhanf/khanlab/noarch/ngff-zarr-0.34.0-pyh4616a5c_0.conda
       - conda: https://prefix.dev/akhanf/khanlab/noarch/snakebids-0.18.0-pyh4616a5c_0.conda
       - conda: https://prefix.dev/akhanf/khanlab/noarch/vesselfm-0.2.2-pyh4616a5c_0.conda
-      - conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.22.3-pyh4616a5c_0.conda
-      - conda_source: spimquant[74d143be] @ .
+      - conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.23.0-pyh4616a5c_0.conda
+      - conda_source: spimquant[74ac18a9] @ .
   test:
     channels:
     - url: https://conda.anaconda.org/conda-forge/
@@ -3414,8 +3414,8 @@ environments:
       - conda: https://prefix.dev/akhanf/khanlab/noarch/ngff-zarr-0.34.0-pyh4616a5c_0.conda
       - conda: https://prefix.dev/akhanf/khanlab/noarch/snakebids-0.18.0-pyh4616a5c_0.conda
       - conda: https://prefix.dev/akhanf/khanlab/noarch/vesselfm-0.2.2-pyh4616a5c_0.conda
-      - conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.22.3-pyh4616a5c_0.conda
-      - conda_source: spimquant[dcedaeed] @ .
+      - conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.23.0-pyh4616a5c_0.conda
+      - conda_source: spimquant[8d37411a] @ .
 packages:
 - conda: https://conda.anaconda.org/bioconda/noarch/snakefmt-2.1.0-pyhdfd78af_0.conda
   sha256: ee20310d6a89309e23a00beffb4bcb470460d6b87a7b17ac75a2ad6ab2ce8357
@@ -19500,9 +19500,9 @@ packages:
   run_exports: {}
   size: 70320
   timestamp: 1794941691232
-- conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.22.3-pyh4616a5c_0.conda
-  sha256: e9e94cafab03720216bc2e05b597f611a747ab22a8cfe978b3a9b1f60cfdb678
-  md5: 87141fb8407c4908d4423c1a5ddd84d2
+- conda: https://prefix.dev/akhanf/khanlab/noarch/zarrnii-0.23.0-pyh4616a5c_0.conda
+  sha256: 2e0e5a27e684ed3ac380a1d413fae01de3f4fd411f32cd31ede8a299b2f65624
+  md5: e22be4658c5de1bce21718e2b98f654d
   depends:
   - dask-image
   - itk >=5.3.0
@@ -19526,9 +19526,9 @@ packages:
   - tifffile >=2024.1.30
   license: MIT
   run_exports: {}
-  size: 144634
-  timestamp: 1794506440162
-- conda_source: spimquant[74d143be] @ .
+  size: 147428
+  timestamp: 1798059579558
+- conda_source: spimquant[74ac18a9] @ .
   variants:
     target_platform: noarch
   depends:
@@ -19544,7 +19544,7 @@ packages:
   - gcsfs >=2025.5.1,<2026
   - s3fs >=2025.5.1,<2026
   - universal-pathlib >=0.2.6,<0.3
-  - zarrnii >=0.22.3,<0.23.0
+  - zarrnii >=0.23.0,<0.24.0
   - zarr >=3.1.6,<4
   - dask >=2026.3.0
   - h5py >=3.14.0
@@ -19615,7 +19615,7 @@ packages:
   - conda: https://conda.anaconda.org/conda-forge/noarch/typing_extensions-4.16.0-pyhcf101f3_0.conda
   - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026c-h151e31d_0.conda
   - conda: https://conda.anaconda.org/conda-forge/noarch/vcs_versioning-2.6.0-pyh5ded981_0.conda
-- conda_source: spimquant[dcedaeed] @ .
+- conda_source: spimquant[8d37411a] @ .
   variants:
     target_platform: noarch
   depends:
@@ -19631,7 +19631,7 @@ packages:
   - gcsfs >=2025.5.1,<2026
   - s3fs >=2025.5.1,<2026
   - universal-pathlib >=0.2.6,<0.3
-  - zarrnii >=0.22.3,<0.23.0
+  - zarrnii >=0.23.0,<0.24.0
   - zarr >=3.1.6,<4
   - dask >=2026.3.0
   - h5py >=3.14.0

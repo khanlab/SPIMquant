@@ -43,6 +43,7 @@ SEG_METHOD_PATTERNS = {
     "acenuc": re.compile(r"^acenuc$"),
     "delivr": re.compile(r"^delivr$"),
     "trailmap": re.compile(r"^trailmap$"),
+    "cellseg3d": re.compile(r"^cellseg3d\+(?:segresnet|swinunetr|wnet3d)$"),
 }
 
 
@@ -216,8 +217,8 @@ def check_seg_method(method):
     if not is_seg_method(method):
         raise SegPlanError(
             f"--seg_method {method}: unknown method; expected one of th<value>, "
-            "otsu+k<k>i<i>, gmm+n<n>k<k>, dog+s<s>r<r>k<k>, lantern, acenuc, "
-            "delivr or trailmap"
+            "otsu+k<k>i<i>, gmm+n<n>k<k>, dog+s<s>r<r>k<k>, lantern, acenuc, delivr, "
+            "trailmap or cellseg3d+<segresnet|swinunetr|wnet3d>"
         )
 
 

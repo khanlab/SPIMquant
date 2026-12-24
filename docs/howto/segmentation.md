@@ -288,7 +288,6 @@ pixi run -e gpu spimquant /bids /output participant --seg_method NeuN=acenuc --o
 - **Mask method.** The sigmoid probability is saved (`desc-delivr_probseg`, uint8 0–100, at `delivr_level`), and the mask is p ≥ 0.5 (`delivr_mask_threshold`, DELiVR's own cut) at `segmentation_level`. Cells are counted from the mask by the generic object methods: `components` (default) or `watershed` for touching cells.
 - **Grid.** The network runs on pyramid level `delivr_level` as is: level 0 of the 4× lightsheet data (1.625 × 1.625 × 4 µm) is close to its training data. A warning is printed when the in-plane voxel size is more than 25 % off.
 - **Intensities.** Raw, as in DELiVR. The network instance-normalises every layer, so the intensity gain does not matter: halving or doubling the intensities gave identical masks on c-Fos crops of a 4× brain.
-- **Object size filter.** The global `regionprop_filters` (area ≥ 200 voxels) would drop most c-Fos+ nuclei, which are about 20–90 voxels at level 0 of the 4× data; `stain_defaults.regionprop_filters` sets cFos to area ≥ 10 voxels (about a 6 µm nucleus).
 - **Tiling.** 64³ tiles at stride 32, merged with gaussian weights (DELiVR: 64 × 64 × 32 windows at 50 % overlap, gaussian-weighted). It runs only inside the stain's inference mask, like the other models.
 
 ```bash
@@ -327,9 +326,85 @@ pixi run -e gpu spimquant /bids /output participant --stains_for_seg TH --seg_me
 
 ---
 
+### Nuclei: cellseg3d (`--seg_method cellseg3d+<variant>`)
+
+`cellseg3d+<variant>` runs one of the pretrained models of CellSeg3D ([Achard et al., *eLife* 2025](https://doi.org/10.7554/eLife.99848); [AdaptiveMotorControlLab/CellSeg3D](https://github.com/AdaptiveMotorControlLab/CellSeg3D), code and [weights](https://huggingface.co/C-Achard/cellseg3d) MIT), trained on mesoSPIM whole-brain images of mouse cortex.
+
+| `--seg_method` | Network | Training | F1 in the paper | Tiles/s (L40S) |
+|---|---|---|---|---|
+| `cellseg3d+segresnet` (suggested) | SegResNet | hand-labelled neurons | 0.74 | 422 |
+| `cellseg3d+swinunetr` | SwinUNETR | hand-labelled neurons | 0.83 | 55 |
+| `cellseg3d+wnet3d` | WNet3D encoder | self-supervised | 0.71 | 77 |
+
+The F1 values are on the paper's own data, with 80 % of it for training. On our crops the order is different (see below).
+
+- **Mask method.** The probability is saved (`desc-cellseg3d+<variant>_probseg`, uint8 0–100), and the mask is p ≥ 0.5 (`cellseg3d_mask_threshold`, per variant). Nuclei are counted from the mask by `components` (default) or `watershed`.
+- **Probability.** It is the activation the models were trained with: a sigmoid, or for WNet3D the softmax of its foreground channel. CellSeg3D's napari plugin instead stretches each window's output to [0, 1] and thresholds that. On a window without cells this gives false positives (99 % of an empty crop with SwinUNETR), and overlapping windows end up on different scales. The plugin's thresholds (0.3, 0.4, 0.6) therefore do not apply here.
+- **Grid.** `cellseg3d_voxel_um`, 1.95 × 1.95 × 2.75 µm, reached by integer block averaging as for `acenuc`. If the pyramid cannot reach it, the closest grid is used and a warning is printed (1.625 × 1.625 × 4 µm data are read at level 0 as is). This is not the training voxel size, 10.52 × 10.52 × 5 µm ([IDR idr0066](https://github.com/IDR/idr0066-voigt-mesospim)): the labelled neurons were about 10 × 5 × 5 voxels there, and nuclei are that size at about 2 µm. On coarser grids the models found far fewer nuclei.
+- **Intensities.** Each 64³ tile is clipped to its 1st–99th percentile (WNet3D: rescaled to 0–100), as in CellSeg3D. For `segresnet` the image is first normalised to its local mean and standard deviation (`cellseg3d_local_contrast`, per variant; `cellseg3d_local_contrast_um`, 25 µm), which CellSeg3D does not do: on raw intensities the model misses most nuclei where contrast is low. It is off for `swinunetr`, which then finds nuclei in noise, and for `wnet3d`.
+- **Tiling.** 64³ tiles at stride 48 (25 % overlap), merged with gaussian weights, only inside the stain's inference mask.
+
+```bash
+pixi run -e gpu spimquant /bids /output participant --seg_method YoPro=cellseg3d+segresnet
+# compare the variants in one run
+pixi run -e gpu spimquant /bids /output participant --seg_method YoPro=cellseg3d+segresnet,cellseg3d+swinunetr
+```
+
+**Validation and limitations.**
+
+- **Checked on crops, not validated.** Three isocortex crops of one 4× brain; there are no hand counts. The references are `acenuc` + `daepeaks` centres (NeuN) and difference-of-gaussians peaks of the raw image (YoPro). `segresnet` was run without local contrast normalisation here; with it, it found as many of the reference nuclei on a separate cortex/striatum crop.
+
+| | NeuN: reference nuclei in the mask | NeuN objects/mm³ (reference 52,700) | YoPro: reference nuclei in the mask | YoPro objects/mm³ (reference 68,600) |
+|---|---|---|---|---|
+| `segresnet` | 89 % | 20,100 | 97 % | 79,900 |
+| `swinunetr` | 64 % | 22,300 | 82 % | 73,400 |
+| `wnet3d` | 97 % | 16,000 | 100 % | 63,400 |
+
+- **Touching nuclei merge.** In NeuN one object holds two to four reference nuclei, and `watershed` splits few of them, so NeuN counts are far too low. Use `acenuc` with `daepeaks` to count NeuN.
+- **Deep, blurred tissue is undercounted.** Local contrast normalisation helps but does not recover nuclei the image does not resolve. Do not read low counts there, or left–right differences, as biology without checking the image. Whole-brain densities (objects/mm³, both hemispheres) of one 4× brain with `segresnet`:
+
+    | | YoPro, raw input | YoPro, local contrast | NeuN, raw input | NeuN, local contrast |
+    |---|---|---|---|---|
+    | Isocortex | 52,100 | 55,600 | 14,100 | 16,100 |
+    | Striatum | 53,100 | 62,300 | 14,900 | 20,100 |
+    | Thalamus | 15,700 | 33,500 | 5,300 | 11,300 |
+    | Hypothalamus | 8,400 | 31,700 | 6,400 | 12,400 |
+    | Midbrain | 17,000 | 32,200 | 7,100 | 11,300 |
+    | Pons | 3,800 | 15,200 | 3,000 | 5,800 |
+    | Medulla | 20,700 | 35,900 | 5,600 | 8,000 |
+
+- **Dense layers merge.** In the granule layer of the cerebellum no variant separates nuclei; counts there are far too low.
+- **Run time.** `segresnet` took 3.5 h per stain on a whole 4× brain (about 1 TB per stain at full resolution, one L40S); the network itself is a small part of that. `swinunetr` and `wnet3d` have not been run on a whole brain; their runtime requests are estimates.
+- **Other low-contrast results.** On raw intensities `swinunetr` also finds almost no nuclei in low-contrast tissue; `wnet3d` finds more of them but merges neighbours more.
+- **GPU required.** Without a GPU, a default `cellseg3d` method falls back to `gmm+n3k1` (`gpu_seg_method_fallbacks`). Asking for it on the command line without a GPU is an error.
+- **Citation.** Please cite: Achard C, Kousi T, Vidal M, et al. CellSeg3D, Self-supervised 3D cell segmentation for fluorescence microscopy. *eLife* (2025). [doi:10.7554/eLife.99848](https://doi.org/10.7554/eLife.99848)
+
+---
+
+### Vessels: vesselFM
+
+The vessel stain (CD31, lectin) is segmented with vesselFM ([Wittmann et al., CVPR 2025](https://openaccess.thecvf.com/content/CVPR2025/html/Wittmann_vesselFM_A_Foundation_Model_for_Universal_3D_Blood_Vessel_Segmentation_CVPR_2025_paper.html)), unless `--no_vessels` is given. The weights come from `models.vesselfm.url` in the config, a URL or a local path, and are for non-commercial research use only (see `THIRD_PARTY_LICENSES.md`).
+
+**The default checkpoint changed.** SPIMquant up to v0.14.0 used `vesselFM_base.pt`, which its authors have since removed from Hugging Face. The default is now their `vesselFM_all.pt`, pinned to a commit. The two do not give identical masks, so **do not mix them within a study**. On 20 cortical and subcortical crops of four 4× CD31 brains (level 0, threshold 0.5):
+
+- where vessels are clearly visible (two brains) the same vessels are found (centreline Dice 0.89–0.96, Dice 0.83–0.93), and the vessel fraction is about 5 % higher (1–17 % by crop);
+- in the two brains with dim or blurred deep tissue the masks differ more (vessel fraction 11 % and 17 % higher on average). In the worst crop, where hardly any vessel can be made out by eye, Dice is 0.27; neither mask is reliable there.
+
+To continue a study started with the old checkpoint, use a copy of it, such as `resources/models/vesselfm.pt` in the output folder of an earlier run (sha256 `6da4fbd06dd9c3b597e5d50cc628deb3026919ff126d01afbd13ac8fe22ee10c`). Copy it somewhere outside the output folder and give its path in a `--configfile`:
+
+```yaml
+models:
+  vesselfm:
+    url: /path/to/vesselfm.pt
+```
+
+The weights are copied to `resources/models/` under their own file name, so a run in an existing output folder does not pick up the previous checkpoint by accident. If new vessel masks are needed there, the existing ones are recomputed with the new checkpoint too. `--reuse_outputs vessels` recomputes the vessels when `models.vesselfm.url` differs from that of the run being reused.
+
+---
+
 ### Restricting deep-learning models to atlas regions
 
-Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, `delivr`, `trailmap`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
+Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, `delivr`, `cellseg3d`, `trailmap`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
 
 ```
 brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else the whole brain)  AND NOT  --inference_exclude_regions
@@ -363,7 +438,7 @@ brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else
 After the initial binary mask is produced, a cleaning step removes two classes of artefact:
 
 1. **Edge objects** — connected components that touch the border of the field of view are removed, as these are typically cut-off tissue or slide artefacts rather than true pathology.
-2. **Small objects** — objects below a minimum volume threshold (configured via `regionprop_filters`) are discarded, eliminating small noise specks.
+2. **Small objects** — objects smaller than `object_min_volume_um3` (50 µm³) are left out of the object tables, eliminating noise specks of a few voxels.
 
 !!! note "Scale convention"
     The output mask is stored on a **0–100 scale** (not 0–1).  This is deliberate: when the mask is spatially downsampled to compute field fraction, the resulting values are directly interpretable as a percentage (0–100 %).
@@ -380,7 +455,7 @@ Counts, density, the per-object tables, colocalization and object distances need
     2. Seeds are local maxima of the smoothed image inside the mask, at least `instance_min_dist_um` (4 µm) apart, that rise at least **h** above the dip separating them from a brighter neighbour.  Every connected component gets at least one seed.
     3. The watershed floods the negated smoothed image within the mask.
 
-  Objects have the [columns of every object table](#object-tables) plus `watershed_seed_x/y/z`, `watershed_mean_intensity`, `watershed_max_intensity`, `watershed_peak_intensity` and `watershed_elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `instance_min_volume_um3` (1000 µm³) are dropped.  The table's JSON sidecar records the parameters used, including h.  It reserves about twice the memory of `components`.
+  Objects have the [columns of every object table](#object-tables) plus `watershed_seed_x/y/z`, `watershed_mean_intensity`, `watershed_max_intensity`, `watershed_peak_intensity` and `watershed_elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `object_min_volume_um3` are dropped, as for `components`.  The table's JSON sidecar records the parameters used, including h.  It reserves about twice the memory of `components`.
 - `daepeaks` — nuclei as the peaks of a centre DAE run on the probability map of `--seg_method acenuc` (only with it, and its default there; see [Nuclei](#nuclei-acenuc-daepeaks-seg_method-acenuc-object_method-daepeaks)). One row per nucleus, with `daepeaks_heat` and `daepeaks_p_ace` columns. It detects centres, not each nucleus's voxels, so `volume` is an estimate: use it for counts and density. Needs a GPU.
 - `none` — no objects: the stain gets field fraction and volume only. The default of `--seg_method trailmap`.
 
@@ -429,16 +504,10 @@ Their per-region means appear in the merged table as `<stain>+<other stain>_dist
 
 ## Per-Stain Configuration
 
-Beyond `--seg_method` and `--object_method`, the minimum object size for `components` is set per stain under `stain_defaults.regionprop_filters` (stains not listed use the top-level `regionprop_filters`):
+The smallest object kept is `object_min_volume_um3` (50 µm³, a sphere of about 4.6 µm), the same for every stain, for `components` and for `watershed`. It is a volume, so it means the same size whatever the voxel size. It is deliberately low: it only drops specks of a few voxels. To keep larger objects only, filter the object tables on their `volume` column (mm³), or raise it in the config.
 
-```yaml
-stain_defaults:
-  regionprop_filters:
-    YoPro:
-      area:
-        - ">="
-        - 100
-```
+!!! note "Changed from earlier versions"
+    `components` used to drop objects under 200 voxels (`regionprop_filters`; 100 for YoPro, 10 for cFos) and `watershed` those under 1000 µm³ (`instance_min_volume_um3`). 200 voxels is about 520 µm³ at 0.975 × 0.975 × 2.75 µm but 2100 µm³ at 1.625 × 1.625 × 4 µm, and both removed many nuclei. Counts and densities are higher than in earlier versions and should not be compared with them.
 
 To change a stain's built-in methods for every run (e.g. once a model is validated for it), edit `seg_method_defaults` / `object_method_defaults`.
 

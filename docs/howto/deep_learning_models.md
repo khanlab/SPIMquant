@@ -40,6 +40,7 @@ The two adapters already in the repository are worked examples:
 - **`AceNuc`** in `acenuc.py` normalises per block (`prepare_block`), runs two models with different window sizes inside each tile, and stores uint8 probabilities on a fixed grid (`opener`, `halo_voxels`).
 - **`Delivr`** in `delivr.py` is a published network built from MONAI (`BasicUNet`), loaded from a checkpoint with `weights_only=True`, run on raw intensities at a pyramid level as is (`opener: open_level_array`), merged with gaussian weights and staged as uint8 probabilities (`store_dtype`, `finish_block`).
 - **`Trailmap`** in `trailmap.py` predicts only the centre of each tile (64³ in, 36³ out). It returns full tiles with 0 in the margin and uses a stride equal to the centre's size, so the engine's `max` merge fills the margins from the neighbouring tiles. Its Keras weights are converted once by `import_trailmap_model.py`.
+- **`CellSeg3D`** in `cellseg3d.py` runs one of several published networks, chosen by a variant in the method name (`cellseg3d+segresnet`), each with its own tile normalisation and activation (and, for some, a local contrast normalisation of the block in `prepare_block`, with a wider halo), on a fixed grid or the closest one the pyramid allows (`choose_grid`).
 - **`DaePeaks`** in `daepeaks.py` runs on another model's saved output and returns detected points per block (`finish_block`, `on_records`) instead of a stored image.
 
 ## Step by step

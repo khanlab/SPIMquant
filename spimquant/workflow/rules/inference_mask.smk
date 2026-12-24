@@ -1,7 +1,7 @@
 """Inference masks: the brain mask, optionally restricted to atlas regions per stain.
 
 Every model run through the tiled-inference engine (lantern, vesselfm, acenuc,
-delivr, trailmap, daepeaks) takes its stain's mask from inference_mask_input(): the brain mask,
+delivr, cellseg3d, trailmap, daepeaks) takes its stain's mask from inference_mask_input(): the brain mask,
 or for a stain with regions (--inference_regions, --inference_exclude_regions,
 inference_default_exclude_regions) the brain mask AND those regions, made by
 make_inference_mask. The engine skips blocks and tiles outside it and the
@@ -12,11 +12,12 @@ from inference_mask import segs_needed, stain_regions
 
 # Stains whose segmentation runs a tiled-inference model, and the stains any
 # regions were given for.
-_TILED_SEG_METHODS = ("lantern", "acenuc", "delivr", "trailmap")
+_TILED_SEG_METHODS = ("lantern", "acenuc", "delivr", "cellseg3d", "trailmap")
 inference_stains = [
     s
     for s in seg_plan.stains
-    if any(m in _TILED_SEG_METHODS for m in seg_plan[s].seg_methods)
+    # a method name may carry a variant (cellseg3d+segresnet)
+    if any(m.split("+")[0] in _TILED_SEG_METHODS for m in seg_plan[s].seg_methods)
 ]
 if (
     do_vessels

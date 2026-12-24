@@ -457,6 +457,17 @@ parse_args:
       readout is field fraction: its default object method is ``none``.  Runs
       only inside the stain's inference mask.  Requires a GPU.
 
+      ``cellseg3d+<variant>`` – nucleus probability from one of CellSeg3D's
+      pretrained models (Achard et al., eLife 2025, doi:10.7554/eLife.99848):
+      ``cellseg3d+segresnet`` (suggested: fastest, best on 4x NeuN and YoPro
+      crops), ``cellseg3d+swinunetr`` or ``cellseg3d+wnet3d``
+      (``models.cellseg3d`` in the config).  Runs on a ~1.95 x 1.95 x 2.75 µm
+      grid (``cellseg3d_voxel_um``) and raw intensities.  Saves the
+      probability map; the mask is p >= 0.5, and the nuclei are counted from
+      it by the generic object methods (``components`` by default), so
+      touching nuclei can count as one.  Runs only inside the stain's
+      inference mask.  Requires a GPU.
+
       The object method is set separately (``--object_method``); the old
       ``+inst`` suffix is rejected.
     metavar: SPEC
@@ -1459,7 +1470,10 @@ templates:
 models:
   vesselfm:
     role: mask
-    url: https://huggingface.co/bwittmann/vesselFM/resolve/main/vesselFM_base.pt
+    # The authors' default checkpoint, pinned to a commit. SPIMquant <= 0.14 used
+    # vesselFM_base.pt, since removed from Hugging Face; to keep using a copy of
+    # it, give its path here (see docs/howto/segmentation.md).
+    url: https://huggingface.co/bwittmann/vesselFM/resolve/60fe0454ab8718e766e96390e13f1a199b5f6148/vesselFM_all.pt
   # --seg_method STAIN=delivr: DELiVR c-Fos network (Kaltenecker et al., Nat
   # Methods 2024), from erturklab/delivr_cfos (MIT), pinned to a commit.
   delivr:
@@ -1472,6 +1486,27 @@ models:
     role: mask
     url: https://huggingface.co/dfriedma/trailmap/resolve/f8c8ed37a3dfb81260a1d026ef0c7bcc5f1e05ff/AXON_model_210409.hdf5
     sha256: 8d181a8ada8348ce57c9efd5672ee3911da610566b8a200bfcc6cac363a1dc59
+  # --seg_method STAIN=cellseg3d+<variant>: CellSeg3D's pretrained models
+  # (Achard et al., eLife 2025; weights MIT), pinned to a commit. Each archive
+  # holds one plain state dict (member). min_per_gb: minutes of runtime
+  # requested per GB of the stain's image at level 0: about 2x the time segresnet
+  # took on a whole brain (L40S, with local contrast); swinunetr and wnet3d are scaled from their
+  # speed on crops, not timed on a whole brain.
+  cellseg3d:
+    role: mask
+    variants:
+      segresnet:
+        url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/SegResNet_latest.tar.gz
+        member: SegResNet_latest.pth
+        min_per_gb: 0.4
+      swinunetr:
+        url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/SwinUNetR_latest.tar.gz
+        member: SwinUNetR_latest.pth
+        min_per_gb: 0.5
+      wnet3d:
+        url: https://huggingface.co/C-Achard/cellseg3d/resolve/09f946501deea177be59a7a2c4dc1c7ba36f3c94/wnet_latest.tar.gz
+        member: wnet_latest.pth
+        min_per_gb: 0.4
   lantern:
     role: mask
     # URL template for one fold of a LANTERN ensemble. {name} and {revision}
@@ -1695,24 +1730,11 @@ reg_mri:
     radius: 2x2x2
 
 
-stain_defaults:
-  regionprop_filters:
-    YoPro:
-      area:
-        - ">="
-        - 100
-    # c-Fos+ nuclei are ~20-90 voxels at 1.625 x 1.625 x 4 um (delivr on a
-    # 4x c-Fos brain); the global 200 drops most of them. 10 voxels is ~6 um.
-    cFos:
-      area:
-        - ">="
-        - 10
-
-
-regionprop_filters:
-  area:
-    - ">="
-    - 200
+# Smallest object kept in the object tables, in um^3, for every stain and for
+# both components and watershed (50 um^3 is a ~4.6 um sphere). It is only
+# meant to drop specks of a few voxels; the tables have a volume column to
+# filter on more strictly afterwards.
+object_min_volume_um3: 50
 
 regionprop_outputs:
   centroid: pos
@@ -1900,9 +1922,6 @@ instance_bg_sigma_um: 12
 instance_stat_blocks: 32
 instance_stat_samples_per_block: 200000
 instance_stat_level_offset: 3
-# Instances smaller than this are dropped (fragments at the detection limit);
-# 1000 um^3 is a ~12 um sphere.
-instance_min_volume_um3: 1000
 # Chunk overlap; must exceed the radius of the largest instance (~35 um in
 # dense marmoset cortex), so instances are not cut at chunk edges.
 instance_depth_um: 50
@@ -1969,6 +1988,9 @@ gpu_seg_method_fallbacks:
   acenuc: gmm+n3k1
   delivr: gmm+n3k1
   trailmap: gmm+n3k1
+  cellseg3d+segresnet: gmm+n3k1
+  cellseg3d+swinunetr: gmm+n3k1
+  cellseg3d+wnet3d: gmm+n3k1
 gpu_object_method_fallbacks:
   daepeaks: components
 
@@ -2031,6 +2053,36 @@ trailmap_n_gpus: 1
 trailmap_blocks_in_flight: 6
 # The p >= threshold mask (field fraction, QC, object methods).
 trailmap_mask_threshold: 0.5
+# cellseg3d (--seg_method STAIN=cellseg3d+<variant>; weights in
+# models.cellseg3d): settings, the same for every variant.
+# The grid, x y z in um, reached from the coarsest pyramid level at or below
+# cellseg3d_level by integer block averaging, as for acenuc; the closest one,
+# with a warning, if it cannot be reached. Chosen on crops of 4x NeuN and YoPro:
+# nuclei there are about as many voxels as the cells the models were trained
+# on. (The training voxels, 10.52 x 10.52 x 5 um, are too coarse for nuclei.)
+cellseg3d_voxel_um: [1.95, 1.95, 2.75]
+cellseg3d_level: 1
+# Stride of the 64^3 tiles (CellSeg3D: 25% overlap, gaussian-weighted).
+cellseg3d_stride: 48
+cellseg3d_chunk: 512
+cellseg3d_batch_size: 8
+cellseg3d_n_gpus: 1
+cellseg3d_blocks_in_flight: 6
+# Normalise the image to its local mean and sd (gaussian of
+# cellseg3d_local_contrast_um) before the model. Without it segresnet misses
+# most nuclei where contrast is low, e.g. the centre of the brain. Off for
+# swinunetr, which then finds nuclei in noise, and wnet3d, which rescales each
+# tile itself.
+cellseg3d_local_contrast:
+  segresnet: true
+  swinunetr: false
+  wnet3d: false
+cellseg3d_local_contrast_um: 25
+# The p >= threshold mask the object methods count.
+cellseg3d_mask_threshold:
+  segresnet: 0.5
+  swinunetr: 0.5
+  wnet3d: 0.5
 # Inference masks (--inference_regions, --inference_exclude_regions): atlas used
 # for region names without a SEG: prefix, and the margin kept around included
 # regions so registration error does not clip objects at their edge.
