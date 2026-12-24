@@ -327,12 +327,14 @@ parse_args:
       Fibre threshold for --fibres, as a fraction of the 99th percentile of
       the Frangi response in tissue: voxels responding more strongly than
       this fraction of the strongest fibres are fibre. Lower it to include
-      fainter fibres. The Frangi response rises with the square of the
-      contrast before it saturates, so 0.05 is about a quarter of the contrast
-      of the strongest fibres. Used when fibre_threshold_method is quantile
+      fainter fibres, raise it (e.g. 0.05) for the strongest bundles only. The
+      Frangi response rises with the square of the contrast before it
+      saturates, so 0.01 is about a tenth of the contrast of the strongest
+      fibres. Fibre density depends strongly on it, so use one value within a
+      study. Used when fibre_threshold_method is quantile
       (default: %(default)s).
     type: float
-    default: 0.05
+    default: 0.01
 
   --correction_method:
     group: "INTENSITY CORRECTION"
@@ -1817,10 +1819,15 @@ fibre_lmax: 6
 # fibre_threshold_quantile of the positive responses, i.e. a fixed fraction of
 # the response of the strongest fibres, which follows the staining contrast
 # of the sample), yen, otsu or li (automatic), or a number (the threshold
-# itself). On striatal bundles in MOG and NFH stained mouse brains (4
-# animals, levels 1 and 2) a factor of 0.05 agreed best with an intensity
-# segmentation of the bundles at level 0 (mean Dice 0.68-0.78; with 0.25:
-# 0.45-0.60; with yen: 0.16-0.30). Gamma and the threshold are estimated from voxels sampled in
+# itself). The factor sets how faint a fibre may be. 0.05 picks out the
+# strong bundles: on striatal bundles in MOG and NFH stained mouse brains (4
+# animals, levels 1 and 2) it agreed well with an intensity segmentation of
+# the bundles at level 0 (mean Dice 0.68-0.78; with 0.25: 0.45-0.60; with yen:
+# 0.16-0.30), but it misses most thinner fibres. The default, 0.01, keeps more
+# of them: in two NFH stained brains it gave 2-3 times as many super-voxels a
+# fibre direction, with the directions unchanged (median 2.4 degrees in one
+# brain) and fibre density 2-2.5 times as high.
+# Gamma and the threshold are estimated from voxels sampled in
 # fibre_stat_blocks tissue-rich chunks (chosen on a level
 # fibre_stat_level_offset coarser).
 fibre_alpha: 0.001
