@@ -2066,6 +2066,7 @@ include: "rules/fibres.smk"
 include: "rules/plaques.smk"
 include: "rules/acenuc.smk"
 include: "rules/delivr.smk"
+include: "rules/trailmap.smk"
 include: "rules/cellseg3d.smk"
 include: "rules/segmentation.smk"
 # after the rules whose outputs it can reuse

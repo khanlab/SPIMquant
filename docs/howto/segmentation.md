@@ -303,6 +303,29 @@ pixi run -e gpu spimquant /bids /output participant --seg_method cFos=delivr --o
 
 ---
 
+### Axons: trailmap (`--seg_method trailmap`)
+
+`trailmap` runs the axon network of TRAILMAP ([Friedmann et al., *PNAS* 2020](https://doi.org/10.1073/pnas.1918465117); code at [albert597/TRAILMAP](https://github.com/albert597/TRAILMAP), weights at [dfriedma/trailmap](https://huggingface.co/dfriedma/trailmap), MIT), a 3D U-Net trained on fluorescently labelled axons in cleared whole mouse brains imaged at 4.06 × 4.06 × 3 µm. The authors' 2021 weights are converted from Keras to PyTorch on first use; TensorFlow is not needed.
+
+- **Mask method, no objects.** The probability is saved (`desc-trailmap_probseg`, uint8 0–100), and the mask is p ≥ `trailmap_mask_threshold` (0.5) at `segmentation_level`. Axons are not countable objects, so its default object method is `none` and the readout is **field fraction** (axon density per region). Field fraction comes from the whole mask: `regionprop_filters` apply only to object tables.
+- **Grid.** It runs on the grid nearest to its training data (`trailmap_voxel_um`, 4.06 × 4.06 × 3 µm) that integer block averaging of the scan reaches within 35 % per axis (`trailmap_voxel_tol`): 3.25 × 3.25 × 2.75 µm for a 1.625 × 1.625 × 2.75 µm scan. A scan that cannot reach it stops with an error. Full resolution is too fine for it: on NFH and MOG crops of 4× scans, level 0 gave 23–59 % of the field fraction of the averaged grid.
+- **Intensities.** Raw, divided by 65535, as in TRAILMAP. The network uses batch normalisation, so unlike `delivr` its output **depends on the intensity gain** (laser power, exposure, staining strength). Compare brains only when they were stained and imaged alike.
+- **Tiling.** 64³ tiles at stride 36, of which the network predicts the central 36³. Up to the outermost 14 voxels of the image volume (about 45 µm in x and y, 40 µm in z) are not predicted and stay 0; this matters only where tissue touches the edge of the image.
+
+```bash
+pixi run -e gpu spimquant /bids /output participant --stains_for_seg TH --seg_method TH=trailmap
+```
+
+**Limitations.**
+- **Works on some axon stains only.** Checked by eye on crops of three 4× brains and a fourth with cholinergic stains, not against manual tracing. On neurofilament (NFH) and myelin (MOG) it follows thin, separate fibres, but in thick bundles it marks only parts, and on low-contrast MOG in the thalamus it found nothing. On VAChT and ChAT it finds almost nothing (under 0.1 % of voxels), also with the intensities scaled up 4×. On PGP9.5 it marks a few short segments. Look at a crop before using it on a new stain.
+- **Square holes in dense tissue.** Where fibres are dense or bright, whole 36-voxel tiles can come out empty; the original model does the same on the same tiles. Shifting the tiles by half a stride changed the masks to a Dice of 0.70–0.82, so read field fraction as an average over regions, not voxel by voxel.
+- **Compared with `--fibres`.** On one NFH-stained whole brain at 4×, regional field fraction and the multiscale Frangi fibre density agreed only moderately (Spearman 0.67 over 102 regions). `trailmap` marked far more tissue (22 % against 5 %): it picks up thin fibres that the global Frangi threshold drops, reaches about 30 % almost everywhere in cortex, and misses visible fibres deep in the hindbrain. That was with `--fibre_threshold 0.05`, which explains most of the difference: at 0.01 the correlation was 0.81, with 12 % marked by Frangi. `trailmap` gives no orientation. The two are not interchangeable, and neither was validated against expert tracing.
+- **Gain.** On NFH and MOG crops, halving the intensities lowered the mask's field fraction by 22–50 %, and doubling them raised it by 12–41 %.
+- **GPU required.** Without a GPU, a default `trailmap` falls back to `gmm+n3k1` (`gpu_seg_method_fallbacks`). Asking for it on the command line without a GPU is an error.
+- **Citation.** Please cite: Friedmann D, Pun A, Adams EL, et al. Mapping mesoscale axonal projections in the mouse brain using a 3D convolutional network. *PNAS* 117(20):11068–11075 (2020). [doi:10.1073/pnas.1918465117](https://doi.org/10.1073/pnas.1918465117)
+
+---
+
 ### Nuclei: cellseg3d (`--seg_method cellseg3d+<variant>`)
 
 `cellseg3d+<variant>` runs one of the pretrained models of CellSeg3D ([Achard et al., *eLife* 2025](https://doi.org/10.7554/eLife.99848); [AdaptiveMotorControlLab/CellSeg3D](https://github.com/AdaptiveMotorControlLab/CellSeg3D), code and [weights](https://huggingface.co/C-Achard/cellseg3d) MIT), trained on mesoSPIM whole-brain images of mouse cortex.
@@ -381,7 +404,7 @@ The weights are copied to `resources/models/` under their own file name, so a ru
 
 ### Restricting deep-learning models to atlas regions
 
-Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, `delivr`, `cellseg3d`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
+Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, `delivr`, `cellseg3d`, `trailmap`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
 
 ```
 brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else the whole brain)  AND NOT  --inference_exclude_regions
@@ -434,7 +457,7 @@ Counts, density, the per-object tables, colocalization and object distances need
 
   Objects have the [columns of every object table](#object-tables) plus `watershed_seed_x/y/z`, `watershed_mean_intensity`, `watershed_max_intensity`, `watershed_peak_intensity` and `watershed_elongation` (1 for a sphere; neurite-like segments are elongated).  Objects smaller than `object_min_volume_um3` are dropped, as for `components`.  The table's JSON sidecar records the parameters used, including h.  It reserves about twice the memory of `components`.
 - `daepeaks` — nuclei as the peaks of a centre DAE run on the probability map of `--seg_method acenuc` (only with it, and its default there; see [Nuclei](#nuclei-acenuc-daepeaks-seg_method-acenuc-object_method-daepeaks)). One row per nucleus, with `daepeaks_heat` and `daepeaks_p_ace` columns. It detects centres, not each nucleus's voxels, so `volume` is an estimate: use it for counts and density. Needs a GPU.
-- `none` — no objects: the stain gets field fraction and volume only.
+- `none` — no objects: the stain gets field fraction and volume only. The default of `--seg_method trailmap`.
 
 ### Object tables
 

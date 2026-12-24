@@ -154,7 +154,7 @@ class AceNuc(ModelAdapter):
 # ----------------------------------------------------------------- grid
 
 
-def grid_plan(level_scales_zyx_um, target_zyx_um, start_level, tol=0.05):
+def grid_plan(level_scales_zyx_um, target_zyx_um, start_level, tol=0.05, name="acenuc"):
     """(level, factors) that put the image on the models' grid.
 
     `level_scales_zyx_um` maps pyramid level -> voxel size (z, y, x) in um.
@@ -163,7 +163,8 @@ def grid_plan(level_scales_zyx_um, target_zyx_um, start_level, tol=0.05):
     averaging per axis, within `tol` per axis.  E.g. a pyramid that halves z
     as well as x and y per level (Imaris) reaches 1.95 x 1.95 x 2.75 um from
     level 0 (0.975 x 0.975 x 2.75) with factors (1, 2, 2), while one that
-    halves only x and y has it at level 1 with factors (1, 1, 1).
+    halves only x and y has it at level 1 with factors (1, 1, 1).  `name` is
+    the model's, for the error message.
     """
     for level in range(int(start_level), -1, -1):
         if level not in level_scales_zyx_um:
@@ -174,8 +175,8 @@ def grid_plan(level_scales_zyx_um, target_zyx_um, start_level, tol=0.05):
         if max(off) <= tol:
             return level, factors
     raise ValueError(
-        f"no pyramid level at or finer than {start_level} reaches the acenuc "
-        f"models' grid (z, y, x) {list(target_zyx_um)} um by integer block "
+        f"no pyramid level at or finer than {start_level} reaches the {name} "
+        f"model's grid (z, y, x) {list(target_zyx_um)} um by integer block "
         f"averaging; voxel sizes per level: "
         f"{ {k: [round(v, 3) for v in s] for k, s in level_scales_zyx_um.items()} }"
     )

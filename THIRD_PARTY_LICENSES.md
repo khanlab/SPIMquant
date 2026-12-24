@@ -150,3 +150,12 @@ such as CC-BY-NC-4.0.
   fine-tuned weights are not yet published.
 - Cite: Attarpour A, et al. *Nature Methods*, 2025.
   doi:[10.1038/s41592-024-02583-1](https://doi.org/10.1038/s41592-024-02583-1)
+
+### TRAILMAP (`--seg_method trailmap`)
+
+- Weights: <https://huggingface.co/dfriedma/trailmap>
+  (`AXON_model_210409.hdf5`), MIT; code
+  (<https://github.com/albert597/TRAILMAP>): MIT.
+- Cite: Friedmann D, et al. Mapping mesoscale axonal projections in the mouse
+  brain using a 3D convolutional network. *PNAS* 117(20):11068–11075, 2020.
+  doi:[10.1073/pnas.1918465117](https://doi.org/10.1073/pnas.1918465117)
