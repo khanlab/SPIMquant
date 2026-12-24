@@ -120,10 +120,11 @@ such as CC-BY-NC-4.0.
 
 ### vesselFM (vessel segmentation)
 
-- Weights: <https://huggingface.co/bwittmann/vesselFM> (`vesselFM_base.pt`),
-  under the "vesselFM Open RAIL++-M" licence distributed with them: use
-  "solely for research purposes" and "solely for non-commercial use", and its
-  use-based restrictions must be passed on with any redistribution. Code
+- Weights: <https://huggingface.co/bwittmann/vesselFM> (`vesselFM_all.pt`),
+  under the "vesselFM Research and Noncommercial Model License" distributed
+  with them (based on OpenRAIL++-M): no use for purposes other than research or
+  for commercial purposes, which also applies to the outputs, and these
+  restrictions must be passed on with any redistribution. Code
   (<https://github.com/bwittmann/vesselFM>): GPL-3.0.
 - Cite: Wittmann B, Wattenberg Y, Amiranashvili T, Shit S, Menze B. vesselFM:
   A Foundation Model for Universal 3D Blood Vessel Segmentation. CVPR 2025,
@@ -133,6 +134,15 @@ such as CC-BY-NC-4.0.
 
 - Weights: `apooladi/lantern-*` on Hugging Face (e.g.
   <https://huggingface.co/apooladi/lantern-abeta>), CC-BY-NC-4.0.
+
+### CellSeg3D (`--seg_method cellseg3d+<variant>`)
+
+- Weights: <https://huggingface.co/C-Achard/cellseg3d>, MIT. Code:
+  <https://github.com/AdaptiveMotorControlLab/CellSeg3D>, MIT; the WNet3D
+  encoder is vendored in `spimquant/workflow/scripts/cellseg3d_arch.py`, with
+  its licence.
+- Cite: Achard C, et al. CellSeg3D, Self-supervised 3D cell segmentation for
+  fluorescence microscopy. eLife (2025). doi:10.7554/eLife.99848
 
 ### ACE (`--seg_method acenuc`)
 
