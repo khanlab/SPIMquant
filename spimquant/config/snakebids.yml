@@ -1682,24 +1682,11 @@ reg_mri:
     radius: 2x2x2
 
 
-stain_defaults:
-  regionprop_filters:
-    YoPro:
-      area:
-        - ">="
-        - 100
-    # c-Fos+ nuclei are ~20-90 voxels at 1.625 x 1.625 x 4 um (delivr on a
-    # 4x c-Fos brain); the global 200 drops most of them. 10 voxels is ~6 um.
-    cFos:
-      area:
-        - ">="
-        - 10
-
-
-regionprop_filters:
-  area:
-    - ">="
-    - 200
+# Smallest object kept in the object tables, in um^3, for every stain and for
+# both components and watershed (50 um^3 is a ~4.6 um sphere). It is only
+# meant to drop specks of a few voxels; the tables have a volume column to
+# filter on more strictly afterwards.
+object_min_volume_um3: 50
 
 regionprop_outputs:
   centroid: pos
@@ -1887,9 +1874,6 @@ instance_bg_sigma_um: 12
 instance_stat_blocks: 32
 instance_stat_samples_per_block: 200000
 instance_stat_level_offset: 3
-# Instances smaller than this are dropped (fragments at the detection limit);
-# 1000 um^3 is a ~12 um sphere.
-instance_min_volume_um3: 1000
 # Chunk overlap; must exceed the radius of the largest instance (~35 um in
 # dense marmoset cortex), so instances are not cut at chunk edges.
 instance_depth_um: 50
