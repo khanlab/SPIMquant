@@ -135,6 +135,15 @@ such as CC-BY-NC-4.0.
 - Weights: `apooladi/lantern-*` on Hugging Face (e.g.
   <https://huggingface.co/apooladi/lantern-abeta>), CC-BY-NC-4.0.
 
+### CellSeg3D (`--seg_method cellseg3d+<variant>`)
+
+- Weights: <https://huggingface.co/C-Achard/cellseg3d>, MIT. Code:
+  <https://github.com/AdaptiveMotorControlLab/CellSeg3D>, MIT; the WNet3D
+  encoder is vendored in `spimquant/workflow/scripts/cellseg3d_arch.py`, with
+  its licence.
+- Cite: Achard C, et al. CellSeg3D, Self-supervised 3D cell segmentation for
+  fluorescence microscopy. eLife (2025). doi:10.7554/eLife.99848
+
 ### ACE (`--seg_method acenuc`)
 
 - Fine-tuned from the ACE weights distributed with MIRACL (GPL-3.0); the

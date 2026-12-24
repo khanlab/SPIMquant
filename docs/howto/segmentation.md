@@ -303,6 +303,61 @@ pixi run -e gpu spimquant /bids /output participant --seg_method cFos=delivr --o
 
 ---
 
+### Nuclei: cellseg3d (`--seg_method cellseg3d+<variant>`)
+
+`cellseg3d+<variant>` runs one of the pretrained models of CellSeg3D ([Achard et al., *eLife* 2025](https://doi.org/10.7554/eLife.99848); [AdaptiveMotorControlLab/CellSeg3D](https://github.com/AdaptiveMotorControlLab/CellSeg3D), code and [weights](https://huggingface.co/C-Achard/cellseg3d) MIT), trained on mesoSPIM whole-brain images of mouse cortex.
+
+| `--seg_method` | Network | Training | F1 in the paper | Tiles/s (L40S) |
+|---|---|---|---|---|
+| `cellseg3d+segresnet` (suggested) | SegResNet | hand-labelled neurons | 0.74 | 422 |
+| `cellseg3d+swinunetr` | SwinUNETR | hand-labelled neurons | 0.83 | 55 |
+| `cellseg3d+wnet3d` | WNet3D encoder | self-supervised | 0.71 | 77 |
+
+The F1 values are on the paper's own data, with 80 % of it for training. On our crops the order is different (see below).
+
+- **Mask method.** The probability is saved (`desc-cellseg3d+<variant>_probseg`, uint8 0–100), and the mask is p ≥ 0.5 (`cellseg3d_mask_threshold`, per variant). Nuclei are counted from the mask by `components` (default) or `watershed`.
+- **Probability.** It is the activation the models were trained with: a sigmoid, or for WNet3D the softmax of its foreground channel. CellSeg3D's napari plugin instead stretches each window's output to [0, 1] and thresholds that. On a window without cells this gives false positives (99 % of an empty crop with SwinUNETR), and overlapping windows end up on different scales. The plugin's thresholds (0.3, 0.4, 0.6) therefore do not apply here.
+- **Grid.** `cellseg3d_voxel_um`, 1.95 × 1.95 × 2.75 µm, reached by integer block averaging as for `acenuc`. If the pyramid cannot reach it, the closest grid is used and a warning is printed (1.625 × 1.625 × 4 µm data are read at level 0 as is). This is not the training voxel size, 10.52 × 10.52 × 5 µm ([IDR idr0066](https://github.com/IDR/idr0066-voigt-mesospim)): the labelled neurons were about 10 × 5 × 5 voxels there, and nuclei are that size at about 2 µm. On coarser grids the models found far fewer nuclei.
+- **Intensities.** Each 64³ tile is clipped to its 1st–99th percentile (WNet3D: rescaled to 0–100), as in CellSeg3D. For `segresnet` the image is first normalised to its local mean and standard deviation (`cellseg3d_local_contrast`, per variant; `cellseg3d_local_contrast_um`, 25 µm), which CellSeg3D does not do: on raw intensities the model misses most nuclei where contrast is low. It is off for `swinunetr`, which then finds nuclei in noise, and for `wnet3d`.
+- **Tiling.** 64³ tiles at stride 48 (25 % overlap), merged with gaussian weights, only inside the stain's inference mask.
+
+```bash
+pixi run -e gpu spimquant /bids /output participant --seg_method YoPro=cellseg3d+segresnet
+# compare the variants in one run
+pixi run -e gpu spimquant /bids /output participant --seg_method YoPro=cellseg3d+segresnet,cellseg3d+swinunetr
+```
+
+**Validation and limitations.**
+
+- **Checked on crops, not validated.** Three isocortex crops of one 4× brain; there are no hand counts. The references are `acenuc` + `daepeaks` centres (NeuN) and difference-of-gaussians peaks of the raw image (YoPro). `segresnet` was run without local contrast normalisation here; with it, it found as many of the reference nuclei on a separate cortex/striatum crop.
+
+| | NeuN: reference nuclei in the mask | NeuN objects/mm³ (reference 52,700) | YoPro: reference nuclei in the mask | YoPro objects/mm³ (reference 68,600) |
+|---|---|---|---|---|
+| `segresnet` | 89 % | 20,100 | 97 % | 79,900 |
+| `swinunetr` | 64 % | 22,300 | 82 % | 73,400 |
+| `wnet3d` | 97 % | 16,000 | 100 % | 63,400 |
+
+- **Touching nuclei merge.** In NeuN one object holds two to four reference nuclei, and `watershed` splits few of them, so NeuN counts are far too low. Use `acenuc` with `daepeaks` to count NeuN.
+- **Deep, blurred tissue is undercounted.** Local contrast normalisation helps but does not recover nuclei the image does not resolve. Do not read low counts there, or left–right differences, as biology without checking the image. Whole-brain densities (objects/mm³, both hemispheres) of one 4× brain with `segresnet`:
+
+    | | YoPro, raw input | YoPro, local contrast | NeuN, raw input | NeuN, local contrast |
+    |---|---|---|---|---|
+    | Isocortex | 52,100 | 55,600 | 14,100 | 16,100 |
+    | Striatum | 53,100 | 62,300 | 14,900 | 20,100 |
+    | Thalamus | 15,700 | 33,500 | 5,300 | 11,300 |
+    | Hypothalamus | 8,400 | 31,700 | 6,400 | 12,400 |
+    | Midbrain | 17,000 | 32,200 | 7,100 | 11,300 |
+    | Pons | 3,800 | 15,200 | 3,000 | 5,800 |
+    | Medulla | 20,700 | 35,900 | 5,600 | 8,000 |
+
+- **Dense layers merge.** In the granule layer of the cerebellum no variant separates nuclei; counts there are far too low.
+- **Run time.** `segresnet` took 3.5 h per stain on a whole 4× brain (about 1 TB per stain at full resolution, one L40S); the network itself is a small part of that. `swinunetr` and `wnet3d` have not been run on a whole brain; their runtime requests are estimates.
+- **Other low-contrast results.** On raw intensities `swinunetr` also finds almost no nuclei in low-contrast tissue; `wnet3d` finds more of them but merges neighbours more.
+- **GPU required.** Without a GPU, a default `cellseg3d` method falls back to `gmm+n3k1` (`gpu_seg_method_fallbacks`). Asking for it on the command line without a GPU is an error.
+- **Citation.** Please cite: Achard C, Kousi T, Vidal M, et al. CellSeg3D, Self-supervised 3D cell segmentation for fluorescence microscopy. *eLife* (2025). [doi:10.7554/eLife.99848](https://doi.org/10.7554/eLife.99848)
+
+---
+
 ### Vessels: vesselFM
 
 The vessel stain (CD31, lectin) is segmented with vesselFM ([Wittmann et al., CVPR 2025](https://openaccess.thecvf.com/content/CVPR2025/html/Wittmann_vesselFM_A_Foundation_Model_for_Universal_3D_Blood_Vessel_Segmentation_CVPR_2025_paper.html)), unless `--no_vessels` is given. The weights come from `models.vesselfm.url` in the config, a URL or a local path, and are for non-commercial research use only (see `THIRD_PARTY_LICENSES.md`).
@@ -326,7 +381,7 @@ The weights are copied to `resources/models/` under their own file name, so a ru
 
 ### Restricting deep-learning models to atlas regions
 
-Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, `delivr`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
+Every model run through the tiled-inference engine (`lantern`, `acenuc` / `daepeaks`, `delivr`, `cellseg3d`, and vesselFM for the vessel stain) runs inside its stain's **inference mask**:
 
 ```
 brain mask  AND  (--inference_regions, grown by inference_region_margin_um; else the whole brain)  AND NOT  --inference_exclude_regions
