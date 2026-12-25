@@ -7,6 +7,7 @@ from skimage.morphology import skeletonize
 from zarrnii import ZarrNii
 
 from dask_setup import get_dask_client
+from zarrnii_compat import drop_singleton_time
 
 MASK_TRUE_VALUE = np.uint8(100)
 
@@ -15,7 +16,7 @@ if __name__ == "__main__":
     with get_dask_client(snakemake.config["dask_scheduler"], snakemake.threads):
         overlap_depth = snakemake.params.overlap_depth
 
-        znimg = ZarrNii.from_file(snakemake.input.mask)
+        znimg = drop_singleton_time(ZarrNii.from_file(snakemake.input.mask))
         expected_dims = ("c", "z", "y", "x")
         if tuple(znimg.dims) != expected_dims:
             raise ValueError(

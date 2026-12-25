@@ -24,6 +24,7 @@ from zarrnii import ZarrNii
 from dask.diagnostics import ProgressBar
 
 from dask_setup import get_dask_client
+from zarrnii_compat import drop_singleton_time
 
 if __name__ == "__main__":
     with get_dask_client(
@@ -34,9 +35,8 @@ if __name__ == "__main__":
 
         overlap_depth = snakemake.params.overlap_depth
 
-        znimg = ZarrNii.from_file(
-            snakemake.input.mask,
-        )
+        # (c, z, y, x), also for a mask with a time axis, as SPIMprep writes
+        znimg = drop_singleton_time(ZarrNii.from_file(snakemake.input.mask))
 
         # Get physical voxel spacing from the ZarrNii scale metadata.
         # znimg.scale is a dict keyed by dimension name (e.g. {'z': 0.004, 'y': 0.0027, 'x': 0.0027}).
