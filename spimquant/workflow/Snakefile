@@ -1,4 +1,5 @@
 import os
+import sys as _sys
 import yaml as _yaml
 from itertools import combinations as _combinations, product as _product
 
@@ -26,6 +27,12 @@ set_bids_spec(spec)
 
 configfile: "config/snakebids.yml"
 
+
+_sys.path.insert(0, os.path.join(workflow.basedir, "scripts"))
+from http_user_agent import identify_downloads
+
+# Zenodo refuses the plugin's default User-Agent (HTTP 403)
+identify_downloads()
 
 # Default settings for the cached-http storage plugin, used for downloading
 # templates/atlases/models (e.g. from zenodo.org) via storage(). Skipping
@@ -489,9 +496,6 @@ else:
 # tables, featuremaps, group statistics) uses the primaries, so stains segmented
 # with different methods are still combined. Only per-stain files carry the
 # methods in their names (desc-<seg method>, obj-<object method>).
-import sys as _sys
-
-_sys.path.insert(0, os.path.join(workflow.basedir, "scripts"))
 from seg_plan import (
     SegPlan,
     SegPlanError,
