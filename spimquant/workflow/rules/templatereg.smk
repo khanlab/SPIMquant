@@ -257,12 +257,14 @@ rule affine_reg:
         init="-ia-image-centers",
         metric=lambda wildcards: reg_presets[wildcards.reg]["metric"],
         iters=lambda wildcards: reg_iters(reg_presets[wildcards.reg], "affine_iters"),
+        jitter=lambda wildcards: reg_presets[wildcards.reg].get("affine_jitter", 0),
         identity=reg_identity_ras,
         extra_pairs=_reg_extra_pairs,
     shell:
         "(if [ '{params.affine}' = 'True' ]; then "
         " greedy -threads {threads} -d 3 -i {input.fixed} {input.moving} {params.extra_pairs} "
-        "  -a -dof 12 {params.init} -m {params.metric} -o {output.xfm_ras} -n {params.iters}; "
+        "  -a -dof 12 {params.init} -m {params.metric} -o {output.xfm_ras} "
+        "  -n {params.iters} -jitter {params.jitter}; "
         "else {params.identity} > {output.xfm_ras}; fi && "
         " greedy -threads {threads} -d 3 -rf {input.fixed} "
         "  -rm {input.moving} {output.warped} "

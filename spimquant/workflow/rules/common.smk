@@ -614,7 +614,7 @@ def reg_iters(preset, key):
     """Iterations of a preset, or very few when running with --sloppy."""
     if not config["sloppy"]:
         return preset[key]
-    return [10, 0, 0] if preset["backend"] == "fireants" else "10x0x0"
+    return [10, 0, 0] if preset.get("backend") == "fireants" else "10x0x0"
 
 
 def reg_note(preset):

@@ -224,10 +224,12 @@ rule init_affine_reg:
         mem_mb=8000,
         runtime=15,
     params:
-        iters="10x0x0" if config["sloppy"] else "100x100",
+        iters=reg_iters(config["masking"], "init_affine_iters"),
+        jitter=config["masking"]["init_affine_jitter"],
     shell:
         "greedy -threads {threads} -d 3 -i {input.template} {input.subject} "
-        " -a -dof 12 -ia-image-centers -m NMI -o {output.xfm_ras} -n {params.iters} && "
+        " -a -dof 12 -ia-image-centers -m NMI -o {output.xfm_ras} "
+        " -n {params.iters} -jitter {params.jitter} && "
         " greedy -threads {threads} -d 3 -rf {input.template} "
         "  -rm {input.subject} {output.warped} "
         "  -r {output.xfm_ras}"

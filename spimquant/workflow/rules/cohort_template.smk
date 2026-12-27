@@ -655,6 +655,7 @@ use rule affine_reg as cohort_template_affine_reg with:
         init="-ia-identity",
         metric=lambda wildcards: reg_presets[wildcards.reg]["metric"],
         iters=lambda wildcards: reg_iters(reg_presets[wildcards.reg], "affine_iters"),
+        jitter=lambda wildcards: reg_presets[wildcards.reg].get("affine_jitter", 0),
         identity=reg_identity_ras,
         extra_pairs=_cohort_extra_pairs,
 
@@ -1309,6 +1310,7 @@ if prior_cohort:
             iters=lambda wildcards: reg_iters(
                 reg_presets[wildcards.reg], "affine_iters"
             ),
+            jitter=lambda wildcards: reg_presets[wildcards.reg].get("affine_jitter", 0),
             identity=reg_identity_ras,
             extra_pairs=_prior_extra_pairs,
 

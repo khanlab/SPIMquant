@@ -1580,6 +1580,8 @@ masking:
   gmm_min_k: 2
   gmm_bg_class: 1
   pre_atropos_downsampling: '50%'
+  init_affine_iters: 2000x2000x1000x0 # registration for the template prior, as affine_iters of the greedy preset
+  init_affine_jitter: 0
   prior_sigma_mm: 0.2 # blurring of the affine-warped template mask, to allow for registration error
   prior_margin_mm: 0.3 # erode/dilate prior by this much to define confident brain/background for class likelihoods
   grow_mm: 1.0 # max distance to grow the mask into strongly brain-like classes (0 to disable)
@@ -1600,7 +1602,11 @@ registration:
       backend: greedy
       affine: true
       metric: NMI
-      affine_iters: 100x100
+      # the affine has to converge, or every run ends somewhere else (#297):
+      # four levels up to half resolution, and an iteration limit it does not
+      # reach. Full resolution adds time but no accuracy
+      affine_iters: 2000x2000x1000x0
+      affine_jitter: 0 # random shift of the sample points, in voxels
       deform_iters: 100x50
       sigma1: 4vox
       sigma2: 2vox
