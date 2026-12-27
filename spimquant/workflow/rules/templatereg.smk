@@ -71,6 +71,7 @@ rule n4:
         mem_mb=scaled_mem_mb(2000, 22000),
         runtime=scaled_runtime(10, 30),
     shell:
+        "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS={threads} "
         "N4BiasFieldCorrection -i {input.nii}"
         " -o [{output.corrected},{output.biasfield}]"
         " -x {input.mask} "
