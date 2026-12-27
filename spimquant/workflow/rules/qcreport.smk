@@ -118,13 +118,14 @@ rule qc_register:
     params:
         metric=qc_reg_preset["metric"],
         affine_iters=reg_iters(qc_reg_preset, "affine_iters"),
+        jitter=qc_reg_preset.get("affine_jitter", 0),
         deform_iters=reg_iters(qc_reg_preset, "deform_iters"),
         sigma1=qc_reg_preset["sigma1"],
         sigma2=qc_reg_preset["sigma2"],
     shell:
         "(greedy -threads {threads} -d 3 -i {input.fixed} {input.moving} "
         "  -a -dof 12 -ia-image-centers -m {params.metric} -o {output.xfm_ras} "
-        "  -n {params.affine_iters} && "
+        "  -n {params.affine_iters} -jitter {params.jitter} && "
         " greedy -threads {threads} -d 3 -i {input.fixed} {input.moving} "
         "  -it {output.xfm_ras} -m {params.metric} -o {output.warp} "
         "  -oinv {output.invwarp} -n {params.deform_iters} "

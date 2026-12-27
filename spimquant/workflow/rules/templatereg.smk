@@ -71,6 +71,7 @@ rule n4:
         mem_mb=scaled_mem_mb(2000, 22000),
         runtime=scaled_runtime(10, 30),
     shell:
+        "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS={threads} "
         "N4BiasFieldCorrection -i {input.nii}"
         " -o [{output.corrected},{output.biasfield}]"
         " -x {input.mask} "
@@ -251,18 +252,20 @@ rule affine_reg:
     threads: 32
     resources:
         mem_mb=reg_mem_mb(16000),
-        runtime=15,
+        runtime=45,
     params:
         affine=lambda wildcards: reg_presets[wildcards.reg]["affine"],
         init="-ia-image-centers",
         metric=lambda wildcards: reg_presets[wildcards.reg]["metric"],
         iters=lambda wildcards: reg_iters(reg_presets[wildcards.reg], "affine_iters"),
+        jitter=lambda wildcards: reg_presets[wildcards.reg].get("affine_jitter", 0),
         identity=reg_identity_ras,
         extra_pairs=_reg_extra_pairs,
     shell:
         "(if [ '{params.affine}' = 'True' ]; then "
         " greedy -threads {threads} -d 3 -i {input.fixed} {input.moving} {params.extra_pairs} "
-        "  -a -dof 12 {params.init} -m {params.metric} -o {output.xfm_ras} -n {params.iters}; "
+        "  -a -dof 12 {params.init} -m {params.metric} -o {output.xfm_ras} "
+        "  -n {params.iters} -jitter {params.jitter}; "
         "else {params.identity} > {output.xfm_ras}; fi && "
         " greedy -threads {threads} -d 3 -rf {input.fixed} "
         "  -rm {input.moving} {output.warped} "

@@ -42,6 +42,10 @@ for k in range(init_k, min_k - 1, -1):
         mask,
         "--mrf",
         f"[{mrf_smoothing},{mrf_radius}]",
+        # a constant seed: the default takes it from the clock, and the brain mask
+        # (so also the registration) then differs in every run
+        "--use-random-seed",
+        "0",
     ]
     result = subprocess.run(cmd, env=env)
     if result.returncode == 0:
