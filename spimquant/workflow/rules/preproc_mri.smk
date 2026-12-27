@@ -78,7 +78,9 @@ rule n4_mri_individual:
         runtime=15,
     shell:
         "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS={threads} "
-        "N4BiasFieldCorrection -i {input.nii}" " -o {output.nii}" " -d 3 -v "
+        "N4BiasFieldCorrection -i {input.nii}"
+        " -o {output.nii}"
+        " -d 3 -v "
 
 
 rule resample_mri_ref:
