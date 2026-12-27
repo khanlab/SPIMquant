@@ -81,6 +81,11 @@ Select with `--reuse_outputs` (default: `brainmask transforms`):
 | `segmentation` | for every `--seg_method` method of every stain (primary and comparison): `seg/*_stain-<stain>_level-<segmentation_level>_desc-<method>_mask.ozx`, with the `_thresholds.png` of gmm, otsu and dog methods and the `_poolmask.nii.gz` of dog; the LANTERN vote map `seg/*_level-neariso<res>_desc-lantern_probseg.ozx`; the signed distance transforms `seg/*_desc-<method>_dist.ozx` of stains in the `sdt_stains` config key |
 | `vessels`      | `vessels/*_stain-<vessel stain>_level-<segmentation_level>_desc-vesselfm_mask.ozx` and its signed distance transform `_dist.ozx`; if present, the skeleton `desc-vesselfm+skeleton_mask.ozx` and `_graph`, `_nodes`, `_edges.parquet` (`--vessel_graph`) |
 
+Regenerate the graph, node and edge tables made with `--vessel_graph` before
+the [chunk boundary fix](https://github.com/khanlab/SPIMquant/issues/296).
+Those tables can have shifted coordinates and missing links. The vessel
+mask, skeleton and distance map are unaffected.
+
 `segmentation` and `vessels` are not on by default: with them on, a run that
 changes a segmentation setting the file names do not show (see below) would
 not segment again. Everything made from the masks (objects, distances,
