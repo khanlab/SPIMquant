@@ -58,6 +58,14 @@ vessels`. Each can come from a different earlier run
 (`--reuse_outputs vessels=/path/to/run`). See
 [Reusing outputs](howto/reuse_derivatives.md).
 
+### Do two runs on the same image give the same result?
+
+Nearly: registrations differ by far less than a voxel (see
+[Repeatability](howto/registration_methods.md#repeatability)). Before the fix of
+[#297](https://github.com/khanlab/SPIMquant/issues/297) they could differ by more, so
+when comparing with an older run, reuse its registration with
+`--reuse_outputs brainmask transforms`.
+
 ### "Lock directory exists"
 
 A previous run was interrupted. If no other run is using the output

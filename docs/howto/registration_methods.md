@@ -47,6 +47,20 @@ registration:
 Greedy iterations are per level, with the last at full resolution, so `100x50` runs
 at 2x downsampling and then at full resolution.
 
+### Repeatability
+
+The affine stage has to converge. If it stops at its iteration limit, each run stops
+somewhere else, and the deformable stage keeps the difference. The built-in greedy
+methods therefore use a high limit (`affine_iters: 2000x2000x1000x0`, four levels, the
+last at half resolution) and no random jitter of the sample points (`affine_jitter: 0`,
+where greedy's own default is 0.5 voxels). In a preset of your own, keep both, or check
+that the affine log in `logs/` stops before the limit.
+
+Two runs then differ by far less than a voxel, but they aren't identical to the last
+digit: greedy adds up its metric over threads, in the order that they finish. To compare
+versions or settings on exactly the same registration,
+[reuse it](reuse_derivatives.md).
+
 Every method also has a multichannel variant, named `<method>Multi` (`greedyMulti`,
 `antsMulti`, `fireantsMulti`, and so on), with an equally weighted metric term per
 stain, so a structure that is only visible in one stain can still guide the
