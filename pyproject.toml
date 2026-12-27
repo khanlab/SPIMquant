@@ -221,6 +221,7 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
     "slow: takes minutes (deselect with -m 'not slow')",
+    "testdata: whole workflow on real data, not in CI (set SPIMQUANT_TESTDATA)",
 ]
 
 [tool.coverage.run]
