@@ -36,6 +36,7 @@ FIGURES = {
     "roisummary.png": ("segmentation", "ROI summary"),
     "vesselslices.png": ("vessels", "Vessel slices"),
     "vesselroimontage.png": ("vessels", "Vessel ROI montage"),
+    "effresslices.png": ("resolution", "Effective resolution slices"),
     "instancerandom.gif": ("instances", "Instances (random)"),
     "instancesorted.gif": ("instances", "Instances (by size)"),
     "colocinstancerandom.gif": ("instances", "Colocalized (random)"),
