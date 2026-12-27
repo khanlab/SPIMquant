@@ -79,46 +79,43 @@ def _run_chunked_extraction(skeleton_zyx, sdt_zyx, overlap_depth=4, spatial_chun
 
 
 def _run_chunked_extraction_from_darr(skel_da, sdt_da, overlap_depth=4):
-    overlap = {
-        skeleton_graph_mod.AXIS_C: 0,
-        skeleton_graph_mod.AXIS_Z: overlap_depth,
-        skeleton_graph_mod.AXIS_Y: overlap_depth,
-        skeleton_graph_mod.AXIS_X: overlap_depth,
-    }
-
-    skel_overlap = skel_da.map_overlap(
-        lambda x: x,
-        depth=overlap,
-        boundary=0,
-        trim=False,
-        dtype=skel_da.dtype,
-    )
-    sdt_overlap = sdt_da.map_overlap(
-        lambda x: x,
-        depth=overlap,
-        boundary=0,
-        trim=False,
-        dtype=sdt_da.dtype,
+    return skeleton_graph_mod._extract_graph(
+        skel_da, sdt_da, overlap_depth, None, np.ones(3), np.zeros(3)
     )
 
-    block_tables = []
-    for idx in np.ndindex(*skel_overlap.numblocks):
-        skel_block = skel_overlap.blocks[idx].compute()
-        sdt_block = sdt_overlap.blocks[idx].compute()
-        block_tables.append(
-            skeleton_graph_mod._process_chunk(
-                skel_block,
-                sdt_block,
-                idx,
-                skel_da.chunks,
-                overlap_depth,
-                None,
-                np.array([1.0, 1.0, 1.0], dtype=np.float64),
-                np.array([0.0, 0.0, 0.0], dtype=np.float64),
-            )
-        )
 
-    return skeleton_graph_mod._aggregate_block_tables(block_tables)
+@pytest.mark.parametrize("spatial_chunk", [16, 48])
+def test_first_chunk_keeps_the_start_of_a_straight_vessel(spatial_chunk):
+    skeleton = np.zeros((48, 48, 48), dtype=np.uint8)
+    skeleton[24, 24, 3:45] = 1
+    sdt = np.ones_like(skeleton, dtype=np.float32)
+
+    out = _run_chunked_extraction(
+        skeleton, sdt, overlap_depth=8, spatial_chunk=spatial_chunk
+    )
+
+    # All 41 links at the original coordinates, whether split or in one block.
+    np.testing.assert_array_equal(out["src_vox_x"], np.arange(3, 44))
+    np.testing.assert_array_equal(out["dst_vox_x"], np.arange(4, 45))
+    assert (out[["src_vox_y", "src_vox_z", "dst_vox_y", "dst_vox_z"]] == 24).all().all()
+
+
+def test_branch_and_short_last_chunk_match_an_unpadded_volume():
+    skeleton = np.zeros((48, 48, 52), dtype=np.uint8)
+    # Just below the first z boundary. The last four x voxels form a
+    # chunk smaller than the overlap, so Dask moves the last boundary.
+    skeleton[21, 30, 4:51] = 1
+    skeleton[21, 12:42, 30] = 1
+    sdt = -np.arange(skeleton.size, dtype=np.float32).reshape(skeleton.shape)
+
+    whole = _run_chunked_extraction(skeleton, sdt, overlap_depth=0, spatial_chunk=52)
+    assert not whole.empty
+    split = _run_chunked_extraction_from_darr(
+        da.from_array(skeleton[None], chunks=(1, 24, 24, 24)),
+        da.from_array(sdt[None], chunks=(1, 24, 24, 26)),
+        overlap_depth=8,
+    )
+    pd.testing.assert_frame_equal(split, whole, check_exact=True)
 
 
 def test_aggregate_block_tables_handles_empty_entries():

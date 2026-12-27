@@ -12,6 +12,7 @@ import warnings
 import numpy as np
 import pandas as pd
 from dask import compute, delayed
+from dask.array.overlap import ensure_minimum_chunksize, overlap
 from dask.diagnostics import ProgressBar
 from skan import Skeleton
 
@@ -175,14 +176,8 @@ def _process_chunk(
     chunk_starts = [sum(chunks[d][: chunk_index[d]]) for d in range(4)]
     chunk_sizes = [chunks[d][chunk_index[d]] for d in range(4)]
 
-    # Channel axis has no overlap; spatial axes can have overlap.
-    core_start_local = [0, 0, 0, 0]
-    for d in (AXIS_Z, AXIS_Y, AXIS_X):
-        if chunk_starts[d] > 0:
-            core_start_local[d] = overlap_depth
-
-    # Global origin of this overlapped block (before the chunk's core starts).
-    # For interior chunks, map_overlap prepends `overlap_depth` voxels.
+    # boundary=0 pads even the first block along each spatial axis.
+    core_start_local = (0, overlap_depth, overlap_depth, overlap_depth)
     overlap_block_starts = [chunk_starts[d] - core_start_local[d] for d in range(4)]
 
     # End indices include channel axis (with no overlap offset by design).
@@ -311,6 +306,40 @@ def _process_chunk(
     return df.drop_duplicates(subset=dedup_cols, keep="first")
 
 
+def _extract_graph(
+    skel_darr, sdt_darr, overlap_depth, affine_matrix, scale_xyz, translation_xyz
+):
+    """Extract edges on a common chunk grid for the skeleton and distance map."""
+    depth = (0, overlap_depth, overlap_depth, overlap_depth)
+    # A short last chunk can move the preceding boundary. Use the resulting
+    # grid for both inputs and for the voxel offsets passed to _process_chunk.
+    chunks = tuple(
+        ensure_minimum_chunksize(d, sizes) for d, sizes in zip(depth, skel_darr.chunks)
+    )
+
+    def blocks(arr):
+        return overlap(
+            arr.rechunk(chunks), depth=depth, boundary=0, allow_rechunk=False
+        ).to_delayed()
+
+    skel_blocks = blocks(skel_darr)
+    sdt_blocks = blocks(sdt_darr)
+    tables = [
+        delayed(_process_chunk)(
+            skel_blocks[idx],
+            sdt_blocks[idx],
+            idx,
+            chunks,
+            overlap_depth,
+            affine_matrix,
+            scale_xyz,
+            translation_xyz,
+        )
+        for idx in np.ndindex(skel_blocks.shape)
+    ]
+    return _aggregate_block_tables(compute(*tables))
+
+
 if __name__ == "__main__":
     from dask_setup import get_dask_client
     from zarrnii import ZarrNii
@@ -351,28 +380,6 @@ if __name__ == "__main__":
             dtype=np.float64,
         )
 
-        # Keys are axis indices for dims (c, z, y, x), respectively.
-        overlap_per_axis = {
-            AXIS_C: 0,
-            AXIS_Z: overlap_depth,
-            AXIS_Y: overlap_depth,
-            AXIS_X: overlap_depth,
-        }
-        skel_overlap = skel_darr.map_overlap(
-            lambda x: x,
-            depth=overlap_per_axis,
-            boundary=0,
-            trim=False,
-            dtype=skel_darr.dtype,
-        )
-        sdt_overlap = sdt_darr.map_overlap(
-            lambda x: x,
-            depth=overlap_per_axis,
-            boundary=0,
-            trim=False,
-            dtype=sdt_darr.dtype,
-        )
-
         affine_obj = getattr(zn_skel, "affine", None)
         affine_matrix = None
         if affine_obj is not None:
@@ -386,29 +393,14 @@ if __name__ == "__main__":
                 )
                 affine_matrix = None
 
-        skel_blocks = skel_overlap.to_delayed()
-        sdt_blocks = sdt_overlap.to_delayed()
-
-        delayed_tables = []
-        for chunk_idx in np.ndindex(*skel_overlap.numblocks):
-            skel_block = skel_blocks[chunk_idx]
-            sdt_block = sdt_blocks[chunk_idx]
-
-            delayed_tables.append(
-                delayed(_process_chunk)(
-                    skel_block,
-                    sdt_block,
-                    chunk_idx,
-                    skel_darr.chunks,
-                    overlap_depth,
-                    affine_matrix,
-                    scale_xyz,
-                    translation_xyz,
-                )
+        with ProgressBar():
+            out_df = _extract_graph(
+                skel_darr,
+                sdt_darr,
+                overlap_depth,
+                affine_matrix,
+                scale_xyz,
+                translation_xyz,
             )
 
-        with ProgressBar():
-            block_tables = list(compute(*delayed_tables))
-
-        out_df = _aggregate_block_tables(block_tables)
         out_df.to_parquet(snakemake.output.graph_parquet, index=False)
