@@ -649,7 +649,7 @@ use rule affine_reg as cohort_template_affine_reg with:
         "cohort_reg"
     resources:
         mem_mb=_cohort_greedy_mem_mb,
-        runtime=15,
+        runtime=45,
     params:
         affine=lambda wildcards: reg_presets[wildcards.reg]["affine"],
         init="-ia-identity",
