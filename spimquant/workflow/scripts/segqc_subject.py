@@ -330,6 +330,11 @@ def build(
     {(stain, desc): path}; tables: {(stain, desc, obj): path}.
     """
     from zarrnii import ZarrNii
+    from zarrnii_compat import drop_singleton_time
+
+    def load(path, **kwargs):
+        """The (c, z, y, x) image, also if it is stored with a time axis."""
+        return drop_singleton_time(ZarrNii.from_file(path, **kwargs))
 
     zarrnii_kwargs = zarrnii_kwargs or {}
     rng = np.random.default_rng(seed)
@@ -360,18 +365,14 @@ def build(
 
     # full-resolution images, opened lazily
     spim = {
-        c: ZarrNii.from_file(
-            spim_path, level=seg_level, channel_labels=[c], **zarrnii_kwargs
-        )
+        c: load(spim_path, level=seg_level, channel_labels=[c], **zarrnii_kwargs)
         for c in channels
     }
     seg_affine = np.asarray(spim[channels[0]].get_affine_matrix(), dtype=np.float64)
     seg_shape = spim[channels[0]].data.shape[1:]
     seg_sp = spacing(seg_affine)
     reg_img = {
-        c: ZarrNii.from_file(
-            spim_path, level=reg_level, channel_labels=[c], **zarrnii_kwargs
-        )
+        c: load(spim_path, level=reg_level, channel_labels=[c], **zarrnii_kwargs)
         for c in channels
     }
     reg_affine = np.asarray(reg_img[channels[0]].get_affine_matrix(), dtype=np.float64)
@@ -398,7 +399,7 @@ def build(
                 "cmap": "inferno",
                 "slices": overview.heat(ff, ff_scale, "inferno"),
             }
-            mask_imgs[desc] = ZarrNii.from_file(masks[(stain, desc)], level=0)
+            mask_imgs[desc] = load(masks[(stain, desc)], level=0)
             a_entry = {
                 "desc": desc,
                 "color": MASK_COLORS[a_i % len(MASK_COLORS)],

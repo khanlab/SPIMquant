@@ -314,14 +314,15 @@ def _process_chunk(
 if __name__ == "__main__":
     from dask_setup import get_dask_client
     from zarrnii import ZarrNii
+    from zarrnii_compat import drop_singleton_time
 
     with get_dask_client(snakemake.config["dask_scheduler"], snakemake.threads):
         # Overlap keeps local skeleton connectivity across chunk boundaries.
         # vessels.smk sets overlap_depth=32 for SDT, skeletonization, and this rule.
         overlap_depth = int(snakemake.params.overlap_depth)
 
-        zn_skel = ZarrNii.from_file(snakemake.input.skeleton)
-        zn_sdt = ZarrNii.from_file(snakemake.input.sdt)
+        zn_skel = drop_singleton_time(ZarrNii.from_file(snakemake.input.skeleton))
+        zn_sdt = drop_singleton_time(ZarrNii.from_file(snakemake.input.sdt))
 
         skel_darr = _as_czyx_darr(zn_skel, "vessel skeleton graph extraction")
         sdt_darr = _as_czyx_darr(zn_sdt, "vessel SDT graph extraction")
