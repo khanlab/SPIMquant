@@ -51,15 +51,16 @@ at 2x downsampling and then at full resolution.
 
 The affine stage has to converge. If it stops at its iteration limit, each run stops
 somewhere else, and the deformable stage keeps the difference. The built-in greedy
-methods therefore use a high limit (`affine_iters: 2000x2000x1000x0`, four levels, the
-last at half resolution) and no random jitter of the sample points (`affine_jitter: 0`,
-where greedy's own default is 0.5 voxels). In a preset of your own, keep both, or check
-that the affine log in `logs/` stops before the limit.
+methods therefore use high limits (`affine_iters: 2000x2000x1000x1000`) and no random
+jitter of the sample points (`affine_jitter: 0`, where greedy's own default is 0.5
+voxels). In a preset of your own, keep both, or check in the affine log in `logs/` that
+each level stops before its limit. Ending at half resolution (`2000x2000x1000x0`) is
+about four times faster and repeats as well, but was less accurate in some brains.
 
-Two runs then differ by far less than a voxel, but they aren't identical to the last
-digit: greedy adds up its metric over threads, in the order that they finish. To compare
-versions or settings on exactly the same registration,
-[reuse it](reuse_derivatives.md).
+The brain mask uses a constant random seed. Two runs then differ by far less than a
+voxel, but they aren't identical to the last digit: greedy adds up its metric over
+threads, in the order that they finish. To compare versions or settings on exactly the
+same registration, [reuse it](reuse_derivatives.md).
 
 Every method also has a multichannel variant, named `<method>Multi` (`greedyMulti`,
 `antsMulti`, `fireantsMulti`, and so on), with an equally weighted metric term per

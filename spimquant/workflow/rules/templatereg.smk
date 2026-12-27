@@ -252,7 +252,7 @@ rule affine_reg:
     threads: 32
     resources:
         mem_mb=reg_mem_mb(16000),
-        runtime=15,
+        runtime=45,
     params:
         affine=lambda wildcards: reg_presets[wildcards.reg]["affine"],
         init="-ia-image-centers",
