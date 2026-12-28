@@ -7,6 +7,7 @@ analysis_levels: &analysis_levels
  - tune_reg
  - cohort_template
  - cohort_template_tune_reg
+ - cohort_template_refine
  - cohort_template_export
  - qc
 
@@ -26,6 +27,8 @@ targets_by_analysis_level:
     - 'all_cohort_template'
   cohort_template_tune_reg:
     - 'all_cohort_template_reg_tune'
+  cohort_template_refine:
+    - 'all_cohort_template_refine'
   cohort_template_export:
     - 'all_cohort_template_export'
   qc:
@@ -1146,9 +1149,28 @@ parse_args:
     action: store_true
     default: False
 
+  --template-landmarks:
+    group: "COHORT TEMPLATES"
+    help: "cohort_template_refine analysis level: landmarks placed on the cohort template (on a tpl-<name>_* image), as *_landmarks.tsv files saved by mind-spim-qc. Several files (raters or sessions) are averaged. They correct the warps between --template and the template built in this output folder (--cohort-template-name) or, with --via-template, a pre-built one. (default: %(default)s)"
+    default: null
+    nargs: '+'
+    metavar: TSV
+
+  --template-landmarks-protocol:
+    group: "COHORT TEMPLATES"
+    help: "cohort_template_refine analysis level: the protocol the --template-landmarks were placed with (tpl-<template>_desc-<id>_landmarks.json), which has their positions on --template. Landmarks marked \"use\": \"check\" in it are kept out of the fit, to test it. (default: %(default)s)"
+    default: null
+    metavar: JSON
+
+  --template-landmarks-radius:
+    group: "COHORT TEMPLATES"
+    help: "cohort_template_refine analysis level: how far from each landmark, in mm, the correction reaches. (default: the smallest radius that predicts left-out landmarks about as well as the best one)"
+    default: null
+    type: float
+
   --cohort-template-zenodo-deposition:
     group: "COHORT TEMPLATES"
-    help: "Zenodo deposition ID (an unpublished draft you created) to upload the exported cohort template to, in the cohort_template_export analysis level. Requires SNAKEMAKE_STORAGE_ZENODO_ACCESS_TOKEN to be set. When absent, the export is only prepared locally. (default: %(default)s)"
+    help: "Zenodo deposition ID (an unpublished draft you created) to upload the cohort template to, in the cohort_template_export and cohort_template_refine analysis levels. Requires SNAKEMAKE_STORAGE_ZENODO_ACCESS_TOKEN to be set. When absent, the export is only prepared locally. (default: %(default)s)"
     default: null
     type: int
 
