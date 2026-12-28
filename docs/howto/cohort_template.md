@@ -18,7 +18,9 @@ The workflow is:
    `--cohort-template-reg-method`, by default `antsMulti` (see
    [Registration Methods](registration_methods.md)). The original atlases, brain
    mask and anat are warped into cohort template space with this registration.
-4. The `cohort_template_export` level writes a `template_description.json`, a
+4. Optionally, the `cohort_template_refine` level corrects that registration with
+   [landmarks placed on the template](#correcting-the-warps-with-landmarks).
+5. The `cohort_template_export` level writes a `template_description.json`, a
    SPIMquant `templates:` config entry, and optionally uploads everything to Zenodo.
 
 ## In one run: `--reg-cohort-template`
@@ -209,6 +211,63 @@ original template's atlases warped to the cohort template, so they keep that
 atlas's terms: for ABAv3 (Allen CCFv3) that means research and non-commercial
 use only, so use a non-commercial licence such as CC-BY-NC-4.0. See
 [THIRD_PARTY_LICENSES.md](https://github.com/khanlab/SPIMquant/blob/main/THIRD_PARTY_LICENSES.md).
+
+## Correcting the warps with landmarks
+
+Labels can be no more accurate than the cohort template's own warp to `--template`,
+and an error in it is the same in every subject. The folds of the cerebellum are the
+usual place: they look alike, so a registration can settle on the wrong one.
+Registering again tends to end in the same place. The `cohort_template_refine` level
+corrects the warps with landmarks that you place once, on the template.
+
+1. Get a protocol: a set of landmarks with their positions on `--template`, e.g.
+   `cerebellum-folds` from
+   [spimquant-fiducials](https://github.com/khanlab/spimquant-fiducials). About 15
+   landmarks around the error are needed, as each corrects only its surroundings.
+   Those marked `"use": "check"` are kept out of the fit, to test it.
+2. In [mind-spim-qc](https://khanlab.ca/mind-spim-qc), open a stain template
+   (`tpl-<name>_stain-<stain>_SPIM.nii.gz`), take the alignment from "Image is the
+   template", load the protocol, place the landmarks and save the placements. Mark
+   those you cannot find as absent. Placing them twice, or by two raters, shows how
+   repeatable they are.
+3. Run the level on the template you built, before or after exporting it:
+
+    ```
+    spimquant /path/to/bids /path/to/output cohort_template_refine \
+        --cohort-template-name lecanemab \
+        --template-landmarks tpl-lecanemab_*_landmarks.tsv \
+        --template-landmarks-protocol tpl-ABAv3_desc-cerebellumfolds_landmarks.json
+    ```
+
+    or on a pre-built one, by giving `--via-template vachtchatyopro` instead of
+    `--cohort-template-name`. The subjects are not processed, but the BIDS dataset
+    must have one with a stain of the template.
+
+4. Check `tpl-<name>_desc-refine_report.html`. The error at the **checked**
+   landmarks should fall. That of the fitted ones always does.
+
+The correction is a smooth displacement fitted to the landmarks and added to the
+existing warps. It fades with distance, and is zero further than
+`--template-landmarks-radius` from every landmark. By default this is the smallest
+radius that predicts landmarks left out of the fit about as well as the best one, which
+can be several mm. Structures next to the landmarks then move too, and the landmarks do
+not show whether they should: the report lists how far, by distance. Look at them, and
+if they were right before, use a smaller radius. Settings that would fold the warp are
+not used. There is no intensity-based refinement afterwards, as it can undo the
+correction.
+
+Outputs are in `<output>/cohort_template_refine/`, and the template you started from is
+not changed. `tpl-<name>/` has both warps, and the anat, brain mask and atlases warped
+again with them, under the same file names as before. The stain templates are copied
+unchanged, so subjects' registrations to the template stay valid. Only their
+composition with the warps to `--template`, and what follows from it, has to be run
+again. `rawintensity` templates are not copied, as they do not change.
+
+To use the corrected template, pass `tpl-<name>_spimquant.yml` with `--configfile`,
+together with `--via-template <name>` and `--template`. To publish it, create a new
+version of the template's Zenodo record, and pass the draft's ID with
+`--cohort-template-zenodo-deposition` as for the export. Files of the same name are
+replaced.
 
 ## Using the template
 

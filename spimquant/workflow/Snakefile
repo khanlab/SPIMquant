@@ -2088,7 +2088,18 @@ include: "rules/qcreport.smk"
 include: "rules/groupqc.smk"
 include: "rules/segqc.smk"
 include: "rules/sidecars.smk"
-include: "rules/cohort_template.smk"
+
+
+if config.get("analysis_level") == "cohort_template_refine":
+
+    # instead of cohort_template.smk, so that the built template is only read
+    include: "rules/cohort_template_refine.smk"
+
+else:
+
+    include: "rules/cohort_template.smk"
+
+
 include: "rules/landmarks.smk"
 
 

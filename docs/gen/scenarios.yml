@@ -131,6 +131,17 @@ scenarios:
     prepare: *second_subject
     args: [--reg_cohort_template]
 
+  - name: cohort_template_refine
+    label: Cohort template warps corrected with landmarks
+    flags: --template-landmarks (cohort_template_refine level)
+    level: cohort_template_refine
+    # a dry run only checks that the files are there
+    prepare: |
+      touch placed_landmarks.tsv protocol_landmarks.json
+    args: [--via-template, YoPro99,
+           --template-landmarks, "{bids}/placed_landmarks.tsv",
+           --template-landmarks-protocol, "{bids}/protocol_landmarks.json"]
+
   - name: landmarks
     label: Landmark registration accuracy
     flags: --landmarks_dir

@@ -721,9 +721,13 @@ if via_template:
         )
     if config.get("template_crop") is not None:
         raise ValueError("--via-template does not support --template_crop")
-    if str(config.get("analysis_level", "")).startswith("cohort_template"):
+    if (
+        str(config.get("analysis_level", "")).startswith("cohort_template")
+        and config["analysis_level"] != "cohort_template_refine"
+    ):
         raise ValueError(
-            "--via-template cannot be used with the cohort_template analysis levels"
+            "--via-template cannot be used with the cohort_template analysis levels, "
+            "except cohort_template_refine"
         )
 # the template subjects are registered to
 reg_template = via_template or config["template"]

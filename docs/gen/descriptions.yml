@@ -37,6 +37,10 @@ analysis_levels:
     `--template`. See [Cohort Templates](../howto/cohort_template.md).
   cohort_template_tune_reg: >-
     Compares registration methods for the cohort template to `--template`.
+  cohort_template_refine: >-
+    Corrects the warps between a cohort template and `--template` with landmarks
+    placed on it, and packages the corrected template. See
+    [Cohort Templates](../howto/cohort_template.md#correcting-the-warps-with-landmarks).
   cohort_template_export: >-
     Packages a cohort template, its atlases and warps for reuse with
     `--via-template` (optionally uploading to Zenodo).
@@ -83,6 +87,7 @@ folders:
   resources: Downloaded model weights.
   dataset-qc: The dataset QC report and its per-scan metrics (`qc` level), under `qc/`.
   cohort_template: The cohort template, its atlases and warps (`--reg_cohort_template`, `cohort_template` level).
+  cohort_template_refine: A cohort template with its warps to `--template` corrected with landmarks (`cohort_template_refine` level).
   landmarks: Target registration error of manual landmarks (`--landmarks_dir`), per rater, and its report.
 
 # Output files, keyed by the last part of the file name (the suffix and
@@ -96,6 +101,13 @@ outputs:
     With `desc-via{template}`, the `--via-template`'s image resampled into
     `--template`, the reference the group QC report compares subjects with.
   cohort_template/dseg.nii.gz: Atlas labels of `--template` warped to the cohort template.
+  cohort_template_refine/dseg.nii.gz: Atlas labels of `--template` warped to the cohort template with the corrected warps.
+  landmarks.tsv: >-
+    Each landmark's distance from its position on `--template` before and after
+    the correction, and when it was left out of the fit.
+  cohort_template_refine/fit.json: The settings tried and chosen for the correction, with their errors.
+  report.html: Report on the landmark correction, to check before using the template.
+  spimquant.yml: The config entry of the corrected template, for `--configfile`.
   fibres/dseg.nii.gz: Atlas labels warped to the subject at the fibre output level, for the per-region fibre metrics.
   qc/dseg.nii.gz: Atlas labels warped to the subject by the quick registration of the `qc` level, used to place the crops.
   # images
