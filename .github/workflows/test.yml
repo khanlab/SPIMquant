@@ -26,7 +26,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.base_ref }}
 
       - name: Setup Python environment
-        uses: prefix-dev/setup-pixi@v0.11.3
+        uses: prefix-dev/setup-pixi@v0.11.4
         with:
           environments: >-
             dev-only
@@ -46,13 +46,13 @@ jobs:
     needs: ["quality"]
     steps:
       - name: checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           # the PR's base commit too, for the output summary
           fetch-depth: 0
 
       - name: Setup Pixi environment
-        uses: prefix-dev/setup-pixi@v0.10.2
+        uses: prefix-dev/setup-pixi@v0.11.4
         with:
           environments: >-
             default
@@ -93,10 +93,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Pixi environment
-        uses: prefix-dev/setup-pixi@v0.10.2
+        uses: prefix-dev/setup-pixi@v0.11.4
         with:
           environments: test
 
@@ -133,7 +133,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup Pixi environment
-        uses: prefix-dev/setup-pixi@v0.11.3
+        uses: prefix-dev/setup-pixi@v0.11.4
         with:
           activate-environment: true
       
