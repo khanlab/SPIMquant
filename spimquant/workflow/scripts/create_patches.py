@@ -189,7 +189,14 @@ with get_dask_client("threads", snakemake.threads):
                     region_ids=int(label_idx),
                     seed=seed,
                 )
+            except ValueError as e:
+                logging.warning(
+                    f"Skipping label {label_abbrev} (index {label_idx}): "
+                    f"no voxels in region - {e}"
+                )
+                continue
 
+            try:
                 # Extract patches at each center
                 patches = image.crop_centered(centers, patch_size=patch_size)
 
@@ -214,10 +221,8 @@ with get_dask_client("threads", snakemake.threads):
                     if patch_uint8:
                         convert_nii_to_uint8(str(out_file), rng_seed=seed)
 
-            except ValueError as e:
-                # ValueError from sample_region_patches when region has no voxels
-                logging.warning(
-                    f"Skipping label {label_abbrev} (index {label_idx}): "
-                    f"no voxels in region - {e}"
-                )
-                continue
+            except Exception as e:
+                # Fail the rule, so that no patch is missing without notice
+                raise RuntimeError(
+                    f"Error processing label {label_abbrev} (index {label_idx}): {e}"
+                ) from e
