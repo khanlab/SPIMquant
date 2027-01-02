@@ -95,14 +95,24 @@ with get_dask_client("threads", snakemake.threads):
                 bbox_min, bbox_max = atlas.get_region_bounding_box(
                     region_ids=int(label_idx)
                 )
+            except ValueError as e:
+                logging.warning(
+                    f"Skipping label {label_abbrev} (index {label_idx}): "
+                    f"no voxels in region - {e}"
+                )
+                continue
+
+            try:
                 # Crop the image using the bounding box
                 cropped = image.crop(bbox_min, bbox_max, physical_coords=True)
 
                 logging.info(f"cropped shape for {label_abbrev} is {cropped.shape}")
                 if any(d > 5000 for d in cropped.shape):
-                    raise ValueError(
-                        f"Cropped image too large, shape={cropped.shape}, skipping"
+                    logging.warning(
+                        f"Skipping label {label_abbrev} (index {label_idx}): "
+                        f"cropped image too large, shape={cropped.shape}"
                     )
+                    continue
 
                 # Clean label name for filename: remove non-alphanumeric chars
                 clean_abbrev = re.sub(r"[^a-zA-Z0-9]+", "", str(label_abbrev))
@@ -121,16 +131,8 @@ with get_dask_client("threads", snakemake.threads):
                     f"Created Imaris crop for label {label_abbrev} (index {label_idx}): {out_file}"
                 )
 
-            except ValueError as e:
-                # ValueError from get_region_bounding_box when region has no voxels
-                logging.warning(
-                    f"Skipping label {label_abbrev} (index {label_idx}): "
-                    f"no voxels in region - {e}"
-                )
-                continue
             except Exception as e:
-                # Catch any other errors
-                logging.error(
+                # Fail the rule, so that no crop is missing without notice
+                raise RuntimeError(
                     f"Error processing label {label_abbrev} (index {label_idx}): {e}"
-                )
-                continue
+                ) from e
